@@ -9,6 +9,10 @@ import { isCountedLoan, isOverdueLoan } from '../lib/borrowHours';
 import toast from 'react-hot-toast';
 import { supabase } from '../lib/supabase';
 import { formatPeso } from '../lib/pricingEngine';
+import { fetchAllRows } from '../lib/fetchAllRows';
+import { exportBorrowingsCsv } from '../lib/borrowingExport';
+import { describePeriod, type ExportPeriod } from '../lib/exportPeriod';
+import ExportPeriodDialog from '../components/admin/ExportPeriodDialog';
 import AdminItemStatusTable from '../components/gadgets/AdminItemStatusTable';
 import AdminBorrowingTable from '../components/gadgets/AdminBorrowingTable';
 import BorrowingLogsTable from '../components/gadgets/BorrowingLogsTable';
@@ -41,22 +45,26 @@ export default function AdminGadgets(): JSX.Element {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [bRes, iRes, aRes, pRes] = await Promise.all([
-        supabase
-          .from('borrowings')
-          .select('*, item:items(id, asset_tag, serial_number, status), asset:assets(name, slug, requires_notice)')
-          .order('created_at', { ascending: false }),
+      const [borrowingRows, iRes, aRes, pRes] = await Promise.all([
+        // Paged: a single request is silently cut off at 1000 rows.
+        fetchAllRows<Borrowing>((from, to) =>
+          supabase
+            .from('borrowings')
+            .select('*, item:items(id, asset_tag, serial_number, status), asset:assets(name, slug, requires_notice)')
+            .order('created_at', { ascending: false })
+            .order('id')
+            .range(from, to),
+        ),
         supabase.from('items').select('*, asset:assets(name, slug, requires_notice)'),
         supabase.from('assets').select('*'),
         supabase.from('pricing_config').select('*'),
       ]);
 
-      if (bRes.error) throw bRes.error;
       if (iRes.error) throw iRes.error;
       if (aRes.error) throw aRes.error;
       if (pRes.error) throw pRes.error;
 
-      setBorrowings((bRes.data ?? []) as Borrowing[]);
+      setBorrowings(borrowingRows);
       setItems((iRes.data ?? []) as Item[]);
       setAssets((aRes.data ?? []) as Asset[]);
       setPricing((pRes.data ?? []) as PricingTier[]);
@@ -128,36 +136,18 @@ export default function AdminGadgets(): JSX.Element {
     }
   };
 
-  const handleExportBorrowings = (): void => {
-    const csvData = borrowings.map(b => ({
-      'Reference': b.borrowing_reference,
-      'Asset': b.asset?.name ?? '',
-      'Item Tag': b.item?.asset_tag ?? '',
-      'Location': b.usage_type === 'inside' ? 'Inside Hub' : 'Outside Hub',
-      'Destination': b.destination_location ?? '',
-      'Start Time': new Date(b.start_time).toLocaleString(),
-      'End Time': new Date(b.end_time).toLocaleString(),
-      'Duration (hours)': b.duration_hours,
-      'Price': b.total_price,
-      'Status': b.status,
-      'Purpose': b.purpose ?? '',
-      'Notes': b.notes ?? '',
-    }));
+  const [showExport, setShowExport] = useState(false);
 
-    const headers = Object.keys(csvData[0] || {});
-    const csvContent = [
-      headers.join(','),
-      ...csvData.map(row => headers.map(h => `"${row[h as keyof typeof row] ?? ''}"`).join(','))
-    ].join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `borrowings_${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
-    toast.success('Borrowings exported successfully');
+  // Returns false when nothing started in that period, so the dialog stays
+  // open and another month can be picked.
+  const handleExportBorrowings = async (period: ExportPeriod): Promise<boolean> => {
+    const count = exportBorrowingsCsv(borrowings, period);
+    if (count === 0) {
+      toast.error(`No gadget borrowings for ${describePeriod(period)}`);
+      return false;
+    }
+    toast.success(`Exported ${count} borrowings`);
+    return true;
   };
 
   const handleDeleteBorrowings = async (deleteAll: boolean): Promise<void> => {
@@ -235,7 +225,7 @@ export default function AdminGadgets(): JSX.Element {
               Manual Borrow
             </button>
             <button
-              onClick={handleExportBorrowings}
+              onClick={() => setShowExport(true)}
               className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
             >
               <Download className="h-4 w-4" />
@@ -442,6 +432,15 @@ export default function AdminGadgets(): JSX.Element {
           ) : null}
         </div>
       </div>
+
+      {showExport && (
+        <ExportPeriodDialog
+          title="Export gadget borrowings"
+          basis="start date"
+          onExport={handleExportBorrowings}
+          onClose={() => setShowExport(false)}
+        />
+      )}
 
       {/* Manual Borrow Modal */}
       {showManualBorrow && (

@@ -50,17 +50,20 @@ export default function CheckIn(): JSX.Element {
     age: '',
   });
 
+  // What the kiosk is allowed to know about a returning visitor (see
+  // migration 075): enough to ask "Is this you?" — never their real email,
+  // gender or age. Blanks left at check-in are filled from their last visit
+  // by the database itself.
   const [foundUser, setFoundUser] = useState<{
     full_name: string;
     sector?: string;
-    email?: string;
-    gender?: string;
-    age?: number;
     organization?: string;
     designation?: string;
-    creative_domain?: string;
     creative_domains?: string[];
-    purpose_of_visit?: string[];
+    masked_email?: string | null;
+    has_email: boolean;
+    has_gender: boolean;
+    has_age: boolean;
   } | null>(null);
 
   const [todayEvents, setTodayEvents] = useState<Array<{ id: string; title: string; start_time: string; end_time: string }>>([]);
@@ -74,11 +77,9 @@ export default function CheckIn(): JSX.Element {
   const [editingEmail, setEditingEmail] = useState(false);
   const [editingGender, setEditingGender] = useState(false);
   const [editingAge, setEditingAge] = useState(false);
-  const [hasEdits, setHasEdits] = useState(false);
 
   const update = useCallback((patch: Partial<typeof form>): void => {
     setForm(prev => ({ ...prev, ...patch }));
-    setHasEdits(true);
   }, []);
 
   // ── Fetch today's events ───────────────────────────────────────────
@@ -122,27 +123,23 @@ export default function CheckIn(): JSX.Element {
       const { data } = await supabase.rpc('find_returning_user', { p_mobile: mobile });
       if (data && data.length > 0) {
         const user = data[0];
-        // find_returning_user's `creative_domain` is a legacy single value
-        // already cast to an array by the RPC (ARRAY[creative_domain]::TEXT[]),
-        // so it's `[]`/`[null]` for older rows, never a plain string despite
-        // the name. Treating it as a string and re-wrapping it (the old code
-        // here did `[user.creative_domain]`) produced a nested [[null]] that
-        // crashed anything reading this column downstream — filter to real
-        // strings instead of assuming the shape.
-        const rawDomains: unknown[] = user.creative_domains?.length ? user.creative_domains : (user.creative_domain || []);
-        const cleanDomains = rawDomains.filter((d): d is string => typeof d === 'string' && d.trim().length > 0);
+        const cleanDomains: string[] = (user.creative_domains ?? []).filter(
+          (d: unknown): d is string => typeof d === 'string' && d.trim().length > 0,
+        );
 
         setFoundUser({
           full_name: user.full_name || '',
           sector: user.sector || '',
-          email: user.email || '',
-          gender: user.gender || '',
-          age: user.age || undefined,
           organization: user.organization || '',
           designation: user.designation || '',
-          creative_domain: cleanDomains[0] || '',
           creative_domains: cleanDomains,
+          masked_email: user.masked_email ?? null,
+          has_email: !!user.has_email,
+          has_gender: !!user.has_gender,
+          has_age: !!user.has_age,
         });
+        // Email / gender / age start blank: typing one replaces what's on
+        // file, leaving it blank keeps it.
         setForm(prev => ({
           ...prev,
           name: user.full_name || '',
@@ -152,9 +149,9 @@ export default function CheckIn(): JSX.Element {
           purpose_other_detail: '',
           organization: user.organization || '',
           designation: user.designation || '',
-          email: user.email || '',
-          gender: user.gender || '',
-          age: user.age?.toString() || '',
+          email: '',
+          gender: '',
+          age: '',
         }));
         setStep('identify');
       } else {
@@ -323,7 +320,7 @@ export default function CheckIn(): JSX.Element {
       toast.error('Please tell us what "Other" means');
       return;
     }
-    if (!isValidEmail(effectiveEmail)) {
+    if (!emailOk) {
       toast.error('Please enter a valid email address');
       return;
     }
@@ -334,43 +331,6 @@ export default function CheckIn(): JSX.Element {
 
     setSubmitting(true);
     try {
-      // If returning user made edits, update their most recent record first
-      if (foundUser && hasEdits) {
-        const updateData: {
-          full_name?: string;
-          sector?: string;
-          creative_domains?: string[];
-          purpose_of_visit?: string[];
-          purpose_other_detail?: string | null;
-          organization?: string;
-          designation?: string;
-          email?: string;
-          gender?: string;
-          age?: number;
-        } = {};
-        if (form.name) updateData.full_name = form.name;
-        if (form.sector) updateData.sector = form.sector;
-        if (form.creative_domains.length > 0) updateData.creative_domains = form.creative_domains;
-        if (form.purpose_of_visit.length > 0) {
-          updateData.purpose_of_visit = form.purpose_of_visit;
-          updateData.purpose_other_detail = form.purpose_of_visit.includes('Other') ? form.purpose_other_detail.trim() : null;
-        }
-        if (form.organization) updateData.organization = form.organization;
-        if (form.designation) updateData.designation = form.designation;
-        if (form.email) updateData.email = form.email;
-        if (form.gender) updateData.gender = form.gender;
-        if (form.age) updateData.age = parseInt(form.age);
-
-        const { error: updateError } = await supabase
-          .from('hub_attendance')
-          .update(updateData)
-          .eq('mobile_number', form.mobile)
-          .order('check_in_time', { ascending: false })
-          .limit(1);
-
-        if (updateError) console.error('Failed to update user record:', updateError);
-      }
-
       const { error } = await supabase.from('hub_attendance').insert({
         mobile_number: form.mobile,
         full_name: form.name || foundUser?.full_name,
@@ -380,9 +340,11 @@ export default function CheckIn(): JSX.Element {
         purpose_other_detail: form.purpose_of_visit.includes('Other') ? form.purpose_other_detail.trim() : null,
         organization: form.organization || foundUser?.organization || null,
         designation: form.designation || foundUser?.designation || null,
-        email: form.email || foundUser?.email || null,
-        gender: form.gender || foundUser?.gender || null,
-        age: form.age ? parseInt(form.age) : (foundUser?.age || null),
+        // Left blank for a returning visitor = keep what's on file; the
+        // database fills these from their last visit (migration 075).
+        email: form.email.trim() || null,
+        gender: form.gender || null,
+        age: form.age ? parseInt(form.age) : null,
         event_id: selectedEventId || null, // Include selected event if any
         status: 'pending_entrance',
         privacy_consented: true,
@@ -393,7 +355,6 @@ export default function CheckIn(): JSX.Element {
       if (error) throw error;
       setStep('success');
       setSubmitting(false);
-      setHasEdits(false);
       setSelectedEventId(null); // Reset event selection
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, 'Check-in failed'));
@@ -456,7 +417,10 @@ export default function CheckIn(): JSX.Element {
 
   // Returning visitors can have an email already on file (foundUser) or one
   // just typed this visit (form) — either satisfies the requirement.
-  const effectiveEmail = (form.email || foundUser?.email || '').trim();
+  const effectiveEmail = form.email.trim();
+  // A returning visitor with an email on file doesn't have to retype it.
+  const emailOk = isValidEmail(effectiveEmail) || (!effectiveEmail && !!foundUser?.has_email);
+  const emailOnFileLabel = foundUser?.has_email ? (foundUser.masked_email || 'Email on file') : null;
 
   // Radio-style single-select: pass a 1-item `selected` array and have
   // `onSelect` replace the value outright (never toggle it back off).
@@ -732,15 +696,15 @@ export default function CheckIn(): JSX.Element {
                       ) : (
                         <p
                           className={`text-lg font-semibold cursor-pointer transition-colors inline-flex items-center gap-2 justify-center w-full ${
-                            isValidEmail(effectiveEmail) ? 'text-violet-600 dark:text-violet-200 hover:text-violet-800 dark:hover:text-white' : 'text-red-500 dark:text-red-300'
+                            emailOk ? 'text-violet-600 dark:text-violet-200 hover:text-violet-800 dark:hover:text-white' : 'text-red-500 dark:text-red-300'
                           }`}
                           onClick={() => setEditingEmail(true)}
                         >
-                          {form.email || foundUser?.email || 'Add your email *'}
+                          {form.email || emailOnFileLabel || 'Add your email *'}
                           <Pencil className="h-4 w-4 text-slate-300 dark:text-white/30 flex-shrink-0" />
                         </p>
                       )}
-                      {!isValidEmail(effectiveEmail) && (
+                      {!emailOk && (
                         <p className="text-[11px] text-red-500 dark:text-red-400 mt-1">Required to continue — tap to add</p>
                       )}
                     </div>
@@ -750,7 +714,7 @@ export default function CheckIn(): JSX.Element {
                     <button
                       type="button"
                       onClick={handleYesThisIsMe}
-                      disabled={!isValidEmail(effectiveEmail)}
+                      disabled={!emailOk}
                       className="flex-1 max-w-[180px] px-6 py-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold rounded-2xl transition-all shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:shadow-none"
                     >
                       <div className="flex items-center justify-center gap-2">
@@ -846,10 +810,10 @@ export default function CheckIn(): JSX.Element {
                         />
                       ) : (
                         <span
-                          className={`flex-1 flex items-center gap-1.5 cursor-pointer hover:text-violet-600 dark:hover:text-white ${!isValidEmail(effectiveEmail) ? 'text-red-500 dark:text-red-300' : ''}`}
+                          className={`flex-1 flex items-center gap-1.5 cursor-pointer hover:text-violet-600 dark:hover:text-white ${!emailOk ? 'text-red-500 dark:text-red-300' : ''}`}
                           onClick={() => setEditingEmail(true)}
                         >
-                          {form.email || foundUser?.email || 'Add email *'}
+                          {form.email || emailOnFileLabel || 'Add email *'}
                           <Pencil className="h-3 w-3 text-slate-300 dark:text-white/30 flex-shrink-0" />
                         </span>
                       )}
@@ -862,7 +826,7 @@ export default function CheckIn(): JSX.Element {
                         </div>
                       ) : (
                         <span className="flex-1 flex items-center gap-1.5 cursor-pointer hover:text-violet-600 dark:hover:text-white" onClick={() => setEditingGender(true)}>
-                          {form.gender || foundUser?.gender || 'Add gender'}
+                          {form.gender || (foundUser?.has_gender ? 'On file' : 'Add gender')}
                           <Pencil className="h-3 w-3 text-slate-300 dark:text-white/30 flex-shrink-0" />
                         </span>
                       )}
@@ -888,7 +852,7 @@ export default function CheckIn(): JSX.Element {
                         </div>
                       ) : (
                         <span className="flex-1 flex items-center gap-1.5 cursor-pointer hover:text-violet-600 dark:hover:text-white" onClick={() => setEditingAge(true)}>
-                          {form.age ? `${form.age} years old` : (foundUser?.age ? `${foundUser.age} years old` : 'Add age')}
+                          {form.age ? `${form.age} years old` : (foundUser?.has_age ? 'On file' : 'Add age')}
                           <Pencil className="h-3 w-3 text-slate-300 dark:text-white/30 flex-shrink-0" />
                         </span>
                       )}
@@ -931,7 +895,7 @@ export default function CheckIn(): JSX.Element {
                         <span className="flex-1 flex items-center gap-1.5 cursor-pointer hover:text-violet-600 dark:hover:text-white" onClick={() => setEditingCreativeDomains(true)}>
                           {form.creative_domains.length > 0
                             ? form.creative_domains.join(', ')
-                            : (foundUser?.creative_domains?.length ? foundUser.creative_domains.join(', ') : (foundUser?.creative_domain || 'Add creative domain'))}
+                            : (foundUser?.creative_domains?.length ? foundUser.creative_domains.join(', ') : 'Add creative domain')}
                           <Pencil className="h-3 w-3 text-slate-300 dark:text-white/30 flex-shrink-0" />
                         </span>
                       )}
@@ -1010,7 +974,7 @@ export default function CheckIn(): JSX.Element {
                 </>
               )}
 
-              {!isValidEmail(effectiveEmail) && (
+              {!emailOk && (
                 <p className="text-center text-sm text-red-500 dark:text-red-400 mt-2">
                   {effectiveEmail ? 'Please tap the email above and enter a valid address' : 'Please tap the email above and add one — we need it to keep in touch'}
                 </p>
@@ -1024,7 +988,7 @@ export default function CheckIn(): JSX.Element {
               <button
                 type="button"
                 onClick={handleCheckIn}
-                disabled={form.purpose_of_visit.length === 0 || (form.purpose_of_visit.includes('Other') && !form.purpose_other_detail.trim()) || !isValidEmail(effectiveEmail) || !isValidAge(form.age) || submitting}
+                disabled={form.purpose_of_visit.length === 0 || (form.purpose_of_visit.includes('Other') && !form.purpose_other_detail.trim()) || !emailOk || !isValidAge(form.age) || submitting}
                 className="w-full mt-4 px-6 py-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold rounded-2xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
               >
                 {submitting ? (

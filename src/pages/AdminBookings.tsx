@@ -3,10 +3,13 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, RefreshCw, Filter, Calendar, Download, Search } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import toast from 'react-hot-toast';
-import { format } from 'date-fns';
 import { exportToCSV, formatBookingForExport } from '../utils/csvExport';
 import BookingApprovalCard from '../components/admin/BookingApprovalCard';
 import type { AdminBookingRow } from '../types/hub';
+import { fetchAllRows } from '../lib/fetchAllRows';
+import { getErrorMessage } from '../lib/getErrorMessage';
+import { describePeriod, type ExportPeriod } from '../lib/exportPeriod';
+import ExportPeriodDialog from '../components/admin/ExportPeriodDialog';
 
 export default function AdminBookings(): JSX.Element {
   const [allBookings, setAllBookings] = useState<AdminBookingRow[]>([]);
@@ -17,13 +20,16 @@ export default function AdminBookings(): JSX.Element {
   const fetchBookings = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('hub_bookings')
-        .select('*, package:rental_packages(id, slug, name, hourly_rate, daily_rate, billing_mode, seats_consumed, is_bundle), borrowings(id, asset:assets(name))')
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-      setAllBookings(data || []);
+      // Paged: a single request is silently cut off at 1000 rows.
+      const data = await fetchAllRows<AdminBookingRow>((from, to) =>
+        supabase
+          .from('hub_bookings')
+          .select('*, package:rental_packages(id, slug, name, hourly_rate, daily_rate, billing_mode, seats_consumed, is_bundle), borrowings(id, asset:assets(name))')
+          .order('created_at', { ascending: false })
+          .order('id')
+          .range(from, to),
+      );
+      setAllBookings(data);
     } catch (error) {
       console.error('Error fetching bookings:', error);
       toast.error('Failed to fetch bookings');
@@ -67,24 +73,35 @@ export default function AdminBookings(): JSX.Element {
     rejected: allBookings.filter(b => b.status === 'rejected').length,
   };
 
-  const handleExport = async (): Promise<void> => {
+  const [showExport, setShowExport] = useState(false);
+
+  // Bookings are counted by the day they are FOR (booking_date), not when
+  // they were requested. Returns false when the period is empty so the
+  // dialog stays open and another month can be picked.
+  const handleExport = async (period: ExportPeriod): Promise<boolean> => {
     try {
       toast.loading('Exporting bookings...', { id: 'export' });
-      const { data, error } = await supabase
-        .from('hub_bookings')
-        .select('*, package:rental_packages(name, slug)')
-        .order('created_at', { ascending: false });
-      
-      if (error) throw error;
-      
-      const exportData = (data || []).map((b: AdminBookingRow) => formatBookingForExport(b as unknown as Record<string, unknown>));
-      exportToCSV(exportData, `Admin_Bookings_${format(new Date(), 'yyyy-MM-dd')}.csv`);
-      
+      const data = await fetchAllRows<AdminBookingRow>((from, to) => {
+        let q = supabase.from('hub_bookings').select('*, package:rental_packages(name, slug)');
+        if (period.start) q = q.gte('booking_date', period.start);
+        if (period.end) q = q.lte('booking_date', period.end);
+        return q.order('booking_date', { ascending: false }).order('id').range(from, to);
+      });
+
       toast.dismiss('export');
-      toast.success(`Exported ${data?.length || 0} bookings`);
+      if (data.length === 0) {
+        toast.error(`No bookings for ${describePeriod(period)}`);
+        return false;
+      }
+
+      const exportData = data.map((b) => formatBookingForExport(b as unknown as Record<string, unknown>));
+      exportToCSV(exportData, `Admin_Bookings_${period.label}.csv`);
+      toast.success(`Exported ${data.length} bookings`);
+      return true;
     } catch (err) {
       toast.dismiss('export');
-      toast.error('Export failed');
+      toast.error(getErrorMessage(err, 'Export failed'));
+      throw err;
     }
   };
 
@@ -110,7 +127,7 @@ export default function AdminBookings(): JSX.Element {
               <RefreshCw className="h-4 w-4 mr-2" /> Refresh
             </button>
             <button
-              onClick={handleExport}
+              onClick={() => setShowExport(true)}
               className="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700"
             >
               <Download className="h-4 w-4 mr-2" /> Export
@@ -186,6 +203,15 @@ export default function AdminBookings(): JSX.Element {
           ))
         )}
       </div>
+
+      {showExport && (
+        <ExportPeriodDialog
+          title="Export bookings"
+          basis="booking date"
+          onExport={handleExport}
+          onClose={() => setShowExport(false)}
+        />
+      )}
     </div>
   );
 }

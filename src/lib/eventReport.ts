@@ -1,5 +1,6 @@
 import { format } from 'date-fns';
 import { supabase } from './supabase';
+import { fetchAllRows } from './fetchAllRows';
 import { cleanDates, type ScheduleDate } from './scheduleChange';
 import { normalizeEventCategory, getEventCategoryLabel, EVENT_CATEGORY_OPTIONS, type EventCategory } from './eventCategories';
 
@@ -80,22 +81,10 @@ interface AttendanceRow {
   mobile_number: string | null;
 }
 
-type PageResult = PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>;
-
-/** PostgREST silently caps a request at 1000 rows — a busy event season
- *  would quietly under-report if the whole table were read in one call. */
-async function fetchAll<T>(page: (from: number, to: number) => PageResult): Promise<T[]> {
-  const PAGE = 1000;
-  const all: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    const rows = (data ?? []) as T[];
-    all.push(...rows);
-    if (rows.length < PAGE) break;
-  }
-  return all;
-}
+// PostgREST silently caps a request at 1000 rows — a busy event season
+// would quietly under-report if a whole table were read in one call, so
+// everything here goes through the shared pager.
+const fetchAll = fetchAllRows;
 
 /** The dates an event runs on. Multi-day events keep every day in
  *  event_dates; older rows only have start_time/end_time. */

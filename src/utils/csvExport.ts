@@ -28,7 +28,9 @@ export function exportToCSV(data: Record<string, unknown>[], filename: string): 
   ].join('\n');
 
   // Create blob and download
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  // The BOM makes Excel read the file as UTF-8 — without it ₱, ñ and other
+  // non-ASCII characters in names and notes turn into garbage.
+  const blob = new Blob(['﻿' + csvContent], { type: 'text/csv;charset=utf-8;' });
   const link = document.createElement('a');
   const url = URL.createObjectURL(blob);
   

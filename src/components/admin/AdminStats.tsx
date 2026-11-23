@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Users, Building2, Calendar, TrendingUp, Clock, Award, Activity } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { fetchAllRows } from '../../lib/fetchAllRows';
 import { format } from 'date-fns';
 
 interface HubAnalytics {
@@ -36,14 +37,18 @@ export default function AdminStats(): JSX.Element {
   const fetchAnalytics = async (): Promise<void> => {
     try {
       // Fetch all attendance records
-      const { data: attendance, error } = await supabase
-        .from('hub_attendance')
-        .select('*')
-        .order('check_in_time', { ascending: false });
+      // Paged — one request is silently capped at 1000 rows, which would
+      // make these all-time stats stop growing once attendance passes that.
+      const attendance = await fetchAllRows<Record<string, unknown>>((from, to) =>
+        supabase
+          .from('hub_attendance')
+          .select('*')
+          .order('check_in_time', { ascending: false })
+          .order('id')
+          .range(from, to),
+      );
 
-      if (error) throw error;
-
-      if (!attendance || attendance.length === 0) {
+      if (attendance.length === 0) {
         setLoading(false);
         return;
       }

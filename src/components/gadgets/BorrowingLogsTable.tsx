@@ -4,6 +4,10 @@ import { Download, FileText, X } from 'lucide-react';
 import { formatPeso } from '../../lib/pricingEngine';
 import type { Borrowing, BorrowingStatus } from '../../types/gadgets';
 import ReceivingForm, { borrowingToFormData } from './ReceivingForm';
+import toast from 'react-hot-toast';
+import { exportBorrowingsCsv } from '../../lib/borrowingExport';
+import { describePeriod, type ExportPeriod } from '../../lib/exportPeriod';
+import ExportPeriodDialog from '../admin/ExportPeriodDialog';
 
 type Row = Borrowing & {
   item?: { asset_tag: string | null; serial_number?: string | null };
@@ -31,31 +35,18 @@ export default function BorrowingLogsTable({ borrowings }: BorrowingLogsTablePro
     .filter((b) => b.status === 'returned' || b.status === 'active' || b.status === 'approved')
     .reduce((sum, b) => sum + (b.total_price ?? 0), 0);
 
-  const handleExportCSV = (): void => {
-    const headers = ['Reference', 'Asset', 'Tag', 'Usage Type', 'Destination', 'Start', 'End', 'Returned', 'Duration (hrs)', 'Fee', 'Status', 'Purpose', 'Notes'];
-    const rows = borrowings.map((b) => [
-      b.borrowing_reference,
-      b.asset?.name ?? '',
-      b.item?.asset_tag ?? '',
-      b.usage_type !== undefined ? b.usage_type : b.location || '',
-      b.destination_location || '',
-      format(new Date(b.start_time), 'yyyy-MM-dd HH:mm'),
-      format(new Date(b.end_time), 'yyyy-MM-dd HH:mm'),
-      b.actual_return_time ? format(new Date(b.actual_return_time), 'yyyy-MM-dd HH:mm') : '',
-      b.duration_hours?.toFixed(1) ?? '',
-      b.total_price?.toFixed(2) ?? '',
-      b.status,
-      b.purpose ?? '',
-      b.notes ?? '',
-    ]);
-    const csv = [headers, ...rows].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `borrowing-logs-${format(new Date(), 'yyyy-MM-dd')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const [showExport, setShowExport] = useState(false);
+
+  // Returns false when nothing started in that period, so the dialog stays
+  // open and another month can be picked.
+  const handleExportCSV = async (period: ExportPeriod): Promise<boolean> => {
+    const count = exportBorrowingsCsv(borrowings, period);
+    if (count === 0) {
+      toast.error(`No gadget borrowings for ${describePeriod(period)}`);
+      return false;
+    }
+    toast.success(`Exported ${count} borrowings`);
+    return true;
   };
 
   return (
@@ -71,7 +62,7 @@ export default function BorrowingLogsTable({ borrowings }: BorrowingLogsTablePro
           </span>
         </div>
         <button
-          onClick={handleExportCSV}
+          onClick={() => setShowExport(true)}
           className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
         >
           <Download className="h-3.5 w-3.5" />
@@ -163,6 +154,15 @@ export default function BorrowingLogsTable({ borrowings }: BorrowingLogsTablePro
           </tbody>
         </table>
       </div>
+
+      {showExport && (
+        <ExportPeriodDialog
+          title="Export gadget borrowings"
+          basis="start date"
+          onExport={handleExportCSV}
+          onClose={() => setShowExport(false)}
+        />
+      )}
 
       {viewingForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">

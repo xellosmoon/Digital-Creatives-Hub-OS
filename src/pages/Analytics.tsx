@@ -5,6 +5,7 @@ import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { supabase } from '../lib/supabase';
 import { fetchEventReport, downloadEventReportCsv } from '../lib/eventReport';
 import { getErrorMessage } from '../lib/getErrorMessage';
+import { fetchAllRows } from '../lib/fetchAllRows';
 import { isCountedLoan, isOverdueLoan, loanHours, formatHours } from '../lib/borrowHours';
 import { calculateTotalRate, PRICING_ENABLED } from '../lib/pricingEngine';
 import { calculatePackagePrice } from '../lib/hubPricingEngine';
@@ -194,40 +195,57 @@ export default function Analytics(): JSX.Element {
     setLoading(true);
     try {
       // Fetch all data in parallel
-      const [bookingsRes, spacesRes, attendanceRes, eventsRes, borrowingsRes, tiersRes] = await Promise.all([
-        supabase
-          .from('hub_bookings')
-          .select('*, package:rental_packages(name, slug, billing_mode, hourly_rate, daily_rate)')
-          .gte('created_at', dateRange.start.toISOString())
-          .lte('created_at', dateRange.end.toISOString()),
+      // Bookings, attendance and borrowings are paged: a single request is
+      // silently cut off at 1000 rows, which would make every figure below
+      // stop growing once a period passes that.
+      const [bookingRows, spacesRes, attendanceRows, eventsRes, borrowingRows, tiersRes] = await Promise.all([
+        fetchAllRows<unknown>((from, to) =>
+          supabase
+            .from('hub_bookings')
+            .select('*, package:rental_packages(name, slug, billing_mode, hourly_rate, daily_rate)')
+            .gte('created_at', dateRange.start.toISOString())
+            .lte('created_at', dateRange.end.toISOString())
+            .order('created_at')
+            .order('id')
+            .range(from, to),
+        ),
         supabase.from('hub_zones').select('id, name, seats'),
-        supabase
-          .from('hub_attendance')
-          .select('*')
-          .gte('created_at', dateRange.start.toISOString())
-          .lte('created_at', dateRange.end.toISOString()),
+        fetchAllRows<unknown>((from, to) =>
+          supabase
+            .from('hub_attendance')
+            .select('*')
+            .gte('created_at', dateRange.start.toISOString())
+            .lte('created_at', dateRange.end.toISOString())
+            .order('created_at')
+            .order('id')
+            .range(from, to),
+        ),
         // Events in the period by when they *happen* (not when they were
         // added to the system), cancelled ones excluded from the count below.
         fetchEventReport({ start: format(dateRange.start, 'yyyy-MM-dd'), end: format(dateRange.end, 'yyyy-MM-dd') })
           .catch((err: unknown) => { console.error('Event stats failed:', err); return []; }),
-        supabase
-          .from('borrowings')
-          .select('*, asset:assets(name, location_mode)')
-          .gte('created_at', dateRange.start.toISOString())
-          .lte('created_at', dateRange.end.toISOString()),
+        fetchAllRows<unknown>((from, to) =>
+          supabase
+            .from('borrowings')
+            .select('*, asset:assets(name, location_mode)')
+            .gte('created_at', dateRange.start.toISOString())
+            .lte('created_at', dateRange.end.toISOString())
+            .order('created_at')
+            .order('id')
+            .range(from, to),
+        ),
         supabase.from('pricing_config').select('*'),
       ]);
 
-      if (bookingsRes.error) throw bookingsRes.error;
       if (spacesRes.error) throw spacesRes.error;
 
       // Process analytics with all data
       const analyticsData = processAnalytics(
-        bookingsRes.data || [],
+        bookingRows,
         spacesRes.data || [],
-        attendanceRes.data || [],
+        attendanceRows,
         eventsRes.filter((e) => e.status !== 'cancelled'),
-        borrowingsRes.data || [],
+        borrowingRows,
         [],
         // If the price list can't load, mock sales just come out as ₱0
         // rather than breaking the whole page.
@@ -557,17 +575,35 @@ export default function Analytics(): JSX.Element {
     }
   };
 
+  interface AttendanceExportRow {
+    full_name?: string | null;
+    email?: string | null;
+    mobile_number?: string | null;
+    organization?: string | null;
+    creative_domain?: string | null;
+    creative_domains?: string[] | null;
+    purpose?: string | null;
+    purpose_of_visit?: string[] | null;
+    check_in_time?: string | null;
+    check_out_time?: string | null;
+    created_at: string;
+    status?: string | null;
+  }
+
   const exportAttendance = async (): Promise<void> => {
     try {
-      const { data, error } = await supabase
-        .from('hub_attendance')
-        .select('*')
-        .gte('created_at', dateRange.start.toISOString())
-        .lte('created_at', dateRange.end.toISOString());
-      
-      if (error) throw error;
-      
-      const csvData = (data || []).map(a => ({
+      const data = await fetchAllRows<AttendanceExportRow>((from, to) =>
+        supabase
+          .from('hub_attendance')
+          .select('*')
+          .gte('created_at', dateRange.start.toISOString())
+          .lte('created_at', dateRange.end.toISOString())
+          .order('created_at')
+          .order('id')
+          .range(from, to),
+      );
+
+      const csvData = data.map(a => ({
         'Name': a.full_name || '',
         'Email': a.email || '',
         'Phone': a.mobile_number || '',
@@ -618,15 +654,18 @@ export default function Analytics(): JSX.Element {
 
   const exportBorrowings = async (): Promise<void> => {
     try {
-      const { data, error } = await supabase
-        .from('borrowings')
-        .select('*, asset:assets(name)')
-        .gte('created_at', dateRange.start.toISOString())
-        .lte('created_at', dateRange.end.toISOString());
+      const data = await fetchAllRows<Borrowing>((from, to) =>
+        supabase
+          .from('borrowings')
+          .select('*, asset:assets(name)')
+          .gte('created_at', dateRange.start.toISOString())
+          .lte('created_at', dateRange.end.toISOString())
+          .order('created_at')
+          .order('id')
+          .range(from, to),
+      );
 
-      if (error) throw error;
-
-      const csvData = (data || []).map((b: Borrowing) => ({
+      const csvData = data.map((b) => ({
         'Reference': b.borrowing_reference || '',
         'Gadget': b.asset?.name || '',
         'Borrower Name': b.borrower_name || '',

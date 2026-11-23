@@ -14,6 +14,9 @@ import EventProposalCard, { EventProposalEmptyState, prefillFromProposal, type E
 import EventFormModal from '../components/admin/EventFormModal';
 import toast from 'react-hot-toast';
 import { exportToCSV, formatBookingForExport, formatAttendanceForDTIExport } from '../utils/csvExport';
+import { fetchAllRows } from '../lib/fetchAllRows';
+import { describePeriod, periodBounds, type ExportPeriod } from '../lib/exportPeriod';
+import ExportPeriodDialog from '../components/admin/ExportPeriodDialog';
 import { format, differenceInMinutes } from 'date-fns';
 import { PCIDA_DOMAINS, PURPOSE_OF_VISIT_OPTIONS } from '../types/hub';
 import type { HubAttendance } from '../types/hub';
@@ -210,22 +213,24 @@ export default function AdminDashboard(): JSX.Element {
   const fetchBookings = async (): Promise<void> => {
     setLoading(true);
     try {
-      let query = supabase
-        .from('hub_bookings')
-        .select('*, package:rental_packages(id, slug, name, hourly_rate, daily_rate, billing_mode, seats_consumed, is_bundle), borrowings(id, asset:assets(name))')
-        .order('created_at', { ascending: false });
+      // Paged: a single request is silently cut off at 1000 rows.
+      const bookingsData = await fetchAllRows<typeof bookings[number]>((from, to) => {
+        let query = supabase
+          .from('hub_bookings')
+          .select('*, package:rental_packages(id, slug, name, hourly_rate, daily_rate, billing_mode, seats_consumed, is_bundle), borrowings(id, asset:assets(name))')
+          .order('created_at', { ascending: false })
+          .order('id');
 
-      if (filter === 'pending') {
-        // "Pending" here means "still needs a decision" — includes the ones
-        // an admin has already started reviewing.
-        query = query.in('status', ['pending', 'under_review']);
-      } else if (filter !== 'all') {
-        query = query.eq('status', filter);
-      }
-
-      const { data: bookingsData, error } = await query;
-      if (error) throw error;
-      setBookings(bookingsData || []);
+        if (filter === 'pending') {
+          // "Pending" here means "still needs a decision" — includes the ones
+          // an admin has already started reviewing.
+          query = query.in('status', ['pending', 'under_review']);
+        } else if (filter !== 'all') {
+          query = query.eq('status', filter);
+        }
+        return query.range(from, to);
+      });
+      setBookings(bookingsData);
     } catch (error) {
       console.error('Error fetching bookings:', error);
       toast.error('Failed to fetch bookings');
@@ -449,65 +454,72 @@ export default function AdminDashboard(): JSX.Element {
     fetchAttendance();
   };
 
-  const handleExportBookings = async (): Promise<void> => {
+  // Which export the period dialog is open for (null = closed).
+  const [exportKind, setExportKind] = useState<'bookings' | 'dti' | null>(null);
+
+  // Returns false when the period has no records, so the dialog stays open
+  // and a different month can be picked.
+  const handleExportBookings = async (period: ExportPeriod): Promise<boolean> => {
     try {
-      toast.loading('Fetching all historical booking data...', { id: 'export-bookings' });
-      
-      // Fetch ALL booking records (not just filtered)
-      const { data: allBookings, error } = await supabase
-        .from('hub_bookings')
-        .select('*, package:rental_packages(id, slug, name, hourly_rate, daily_rate, billing_mode, seats_consumed, is_bundle)')
-        .order('created_at', { ascending: false });
-      
-      if (error) throw error;
-      
-      if (!allBookings || allBookings.length === 0) {
-        toast.dismiss('export-bookings');
-        toast.error('No booking data to export');
-        return;
-      }
-      
-      const exportData = allBookings.map(booking => formatBookingForExport(booking));
-      const filename = `Bookings_AllRecords_${format(new Date(), 'yyyy-MM-dd')}.csv`;
-      exportToCSV(exportData, filename);
-      
+      toast.loading('Fetching booking data...', { id: 'export-bookings' });
+
+      // Bookings are counted by the day they are FOR (booking_date, a plain
+      // date), not when they were requested. Paged — one request is
+      // silently capped at 1000 rows.
+      const rows = await fetchAllRows<Record<string, unknown>>((from, to) => {
+        let q = supabase
+          .from('hub_bookings')
+          .select('*, package:rental_packages(id, slug, name, hourly_rate, daily_rate, billing_mode, seats_consumed, is_bundle)');
+        if (period.start) q = q.gte('booking_date', period.start);
+        if (period.end) q = q.lte('booking_date', period.end);
+        return q.order('booking_date', { ascending: false }).order('id').range(from, to);
+      });
+
       toast.dismiss('export-bookings');
-      toast.success(`Exported ${allBookings.length} booking records!`);
+      if (rows.length === 0) {
+        toast.error(`No bookings for ${describePeriod(period)}`);
+        return false;
+      }
+
+      exportToCSV(rows.map((b) => formatBookingForExport(b)), `Bookings_${period.label}.csv`);
+      toast.success(`Exported ${rows.length} booking records!`);
+      return true;
     } catch (err) {
       toast.dismiss('export-bookings');
       console.error('Export error:', err);
-      toast.error('Failed to export booking data');
+      toast.error(getErrorMessage(err, 'Failed to export booking data'));
+      throw err;
     }
   };
 
-  const handleExportDTI = async (): Promise<void> => {
+  const handleExportDTI = async (period: ExportPeriod): Promise<boolean> => {
     try {
-      toast.loading('Fetching all historical attendance data...', { id: 'export-dti' });
-      
-      // Fetch ALL attendance records (not just today's)
-      const { data: allAttendance, error } = await supabase
-        .from('hub_attendance')
-        .select('*')
-        .order('check_in_time', { ascending: false });
-      
-      if (error) throw error;
-      
-      if (!allAttendance || allAttendance.length === 0) {
-        toast.dismiss('export-dti');
-        toast.error('No attendance data to export');
-        return;
-      }
-      
-      const exportData = allAttendance.map(a => formatAttendanceForDTIExport(a as unknown as Record<string, unknown>));
-      const filename = `DTI_SSF_Attendance_AllRecords_${format(new Date(), 'yyyy-MM-dd')}.csv`;
-      exportToCSV(exportData, filename);
-      
+      toast.loading('Fetching attendance data...', { id: 'export-dti' });
+      const { startISO, endISO } = periodBounds(period);
+
+      // Paged — this is the DTI report, and one request is silently capped
+      // at 1000 rows, which would cut it off without any warning.
+      const rows = await fetchAllRows<Record<string, unknown>>((from, to) => {
+        let q = supabase.from('hub_attendance').select('*');
+        if (startISO) q = q.gte('check_in_time', startISO);
+        if (endISO) q = q.lte('check_in_time', endISO);
+        return q.order('check_in_time', { ascending: false }).order('id').range(from, to);
+      });
+
       toast.dismiss('export-dti');
-      toast.success(`Exported ${allAttendance.length} attendance records!`);
+      if (rows.length === 0) {
+        toast.error(`No check-ins for ${describePeriod(period)}`);
+        return false;
+      }
+
+      exportToCSV(rows.map((a) => formatAttendanceForDTIExport(a)), `DTI_SSF_Attendance_${period.label}.csv`);
+      toast.success(`Exported ${rows.length} attendance records!`);
+      return true;
     } catch (err) {
       toast.dismiss('export-dti');
       console.error('Export error:', err);
-      toast.error('Failed to export attendance data');
+      toast.error(getErrorMessage(err, 'Failed to export attendance data'));
+      throw err;
     }
   };
 
@@ -692,14 +704,14 @@ export default function AdminDashboard(): JSX.Element {
           Check Out Everyone
         </button>
         <button
-          onClick={handleExportDTI}
+          onClick={() => setExportKind('dti')}
           className="inline-flex items-center px-4 py-2.5 rounded-xl text-sm font-bold text-gray-700 dark:text-gray-300 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700 shadow-sm transition-all"
         >
           <Download className="h-4 w-4 mr-2" />
           DTI Export
         </button>
         <button
-          onClick={handleExportBookings}
+          onClick={() => setExportKind('bookings')}
           className="inline-flex items-center px-4 py-2.5 rounded-xl text-sm font-bold text-gray-700 dark:text-gray-300 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700 shadow-sm transition-all"
         >
           <Download className="h-4 w-4 mr-2" />
@@ -979,6 +991,15 @@ export default function AdminDashboard(): JSX.Element {
             </Link>
           </div>
         </div>
+      )}
+
+      {exportKind && (
+        <ExportPeriodDialog
+          title={exportKind === 'dti' ? 'DTI attendance export' : 'Bookings export'}
+          basis={exportKind === 'dti' ? 'check-in date' : 'booking date'}
+          onExport={exportKind === 'dti' ? handleExportDTI : handleExportBookings}
+          onClose={() => setExportKind(null)}
+        />
       )}
 
       {/* ═══ PUBLISH-A-PROPOSAL MODAL ═══ */}
