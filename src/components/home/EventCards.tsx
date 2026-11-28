@@ -5,6 +5,7 @@ import { Calendar, Clock, ArrowRight, ExternalLink, Sparkles, ChevronLeft, Chevr
 import { supabase } from '../../lib/supabase';
 import type { CalendarEvent } from '../../types';
 import { normalizeEventCategory } from '../../lib/eventCategories';
+import { eventPhase, withSession } from '../../lib/eventDates';
 
 interface ExtendedCalendarEvent extends CalendarEvent {
   facebook_post_url?: string;
@@ -97,16 +98,19 @@ export default function EventCards(): JSX.Element {
     }
   };
 
+  // A multi-date event's start_time/end_time only hold its FIRST day, so
+  // classify by its full schedule — and show the day that matters (today's
+  // session, the next one, or the last one) rather than day 1.
   const now = new Date();
-  const ongoingEvents = events
-    .filter(e => new Date(e.start_time) <= now && new Date(e.end_time) > now)
-    .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
-  const upcomingEvents = events
-    .filter(e => new Date(e.start_time) > now)
-    .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime());
-  const pastEvents = events
-    .filter(e => new Date(e.end_time) <= now)
-    .sort((a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime());
+  const phased = events.map((e) => {
+    const { phase, session } = eventPhase(e, now);
+    return { phase, event: withSession(e, session) };
+  });
+  const byStart = (a: CalendarEvent, b: CalendarEvent): number =>
+    new Date(a.start_time).getTime() - new Date(b.start_time).getTime();
+  const ongoingEvents = phased.filter(p => p.phase === 'ongoing').map(p => p.event).sort(byStart);
+  const upcomingEvents = phased.filter(p => p.phase === 'upcoming').map(p => p.event).sort(byStart);
+  const pastEvents = phased.filter(p => p.phase === 'past').map(p => p.event).sort((a, b) => byStart(b, a));
 
   const scrollPast = (direction: 'left' | 'right'): void => {
     const container = pastScrollRef.current;

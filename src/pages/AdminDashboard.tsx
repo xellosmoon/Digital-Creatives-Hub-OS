@@ -20,6 +20,7 @@ import ExportPeriodDialog from '../components/admin/ExportPeriodDialog';
 import { format, differenceInMinutes } from 'date-fns';
 import { PCIDA_DOMAINS, PURPOSE_OF_VISIT_OPTIONS } from '../types/hub';
 import type { HubAttendance } from '../types/hub';
+import { sessionOnDay } from '../lib/eventDates';
 
 // Time elapsed helper
 function timeElapsed(from: string): string {
@@ -241,15 +242,24 @@ export default function AdminDashboard(): JSX.Element {
 
   const fetchTodayEvents = async (): Promise<void> => {
     try {
-      const today = new Date().toISOString().split('T')[0];
+      // A multi-date event's start_time only holds its FIRST day — check
+      // event_dates so day 2+ of a schedule shows up too.
       const { data } = await supabase
         .from('events')
-        .select('id, title, start_time')
-        .eq('status', 'published')
-        .gte('start_time', `${today}T00:00:00`)
-        .lte('start_time', `${today}T23:59:59`)
-        .order('start_time', { ascending: true });
-      if (data) setTodayEvents(data);
+        .select('id, title, start_time, end_time, event_dates')
+        .eq('status', 'published');
+      if (data) {
+        const today = new Date();
+        setTodayEvents(
+          data
+            .map((ev) => {
+              const s = sessionOnDay(ev, today);
+              return s ? { id: ev.id, title: ev.title, start_time: s.start.toISOString() } : null;
+            })
+            .filter((ev): ev is NonNullable<typeof ev> => ev !== null)
+            .sort((a, b) => a.start_time.localeCompare(b.start_time)),
+        );
+      }
     } catch (error) {
       console.error('Error fetching today events:', error);
     }

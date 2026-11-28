@@ -1,1260 +1,1091 @@
-import { useState, useCallback, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { format } from 'date-fns';
-import {
-  ArrowLeft, ArrowRight, Check, Phone, ShieldCheck,
-  UserCheck, Sparkles, X, CalendarClock, Building, Palette,
-  CheckCircle, Building2, BadgeCheck, Loader2, PartyPopper, Mail, User, Pencil,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Delete, Loader2, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
+import confetti from 'canvas-confetti';
 import { supabase } from '../lib/supabase';
 import { getErrorMessage } from '../lib/getErrorMessage';
-import confetti from 'canvas-confetti';
-import { PCIDA_DOMAINS, PURPOSE_OF_VISIT_OPTIONS, SECTOR_OPTIONS, GENDER_OPTIONS } from '../types/hub';
-import ChipGrid, { CHIP_GRADIENTS, CHIP_TINTS } from '../components/shared/ChipGrid';
+import { PCIDA_DOMAINS, PURPOSE_OF_VISIT_OPTIONS, SECTOR_OPTIONS } from '../types/hub';
+import { CHIP_GRADIENTS } from '../components/shared/ChipGrid';
+import { sessionOnDay } from '../lib/eventDates';
 
-type Step = 'privacy' | 'event' | 'mobile' | 'identify' | 'purpose' | 'newUser' | 'success';
+// ══════════════════════════════════════════════════════════════════
+// Check-in kiosk — one question per screen.
+//
+// New visitors:  number → name → "do you run a business?" →
+//                (yes) business name, counted as MSME
+//                (no)  what describes you → where you work/study
+//                → creative fields → email → gender → age → purpose
+// Returning:     number → "Welcome back!" → purpose   (≈3 taps)
+//
+// Single-choice screens advance on tap. Every screen has Back. The kiosk
+// resets itself if someone walks away mid-way, and logs which screen each
+// visit reached (anonymous — see migration 076) so drop-off is visible.
+// ══════════════════════════════════════════════════════════════════
 
-// Email is one of the hub's main channels for reaching visitors afterward
-// (newsletters, event invites), so it's required at check-in — the same
-// weight as the mobile number, not an optional nice-to-have.
-const isValidEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+type Step =
+  | 'privacy' | 'event' | 'mobile' | 'welcome' | 'name' | 'business'
+  | 'business_name' | 'sector' | 'organization' | 'domains' | 'email'
+  | 'gender' | 'age' | 'purpose' | 'done';
 
-// Age is optional, but if someone taps in "500" it should be caught before
-// submit rather than silently stored — a blank value is valid (not required).
-const isValidAge = (value: string): boolean => {
-  if (!value.trim()) return true;
-  const n = Number(value);
-  return Number.isInteger(n) && n >= 1 && n <= 120;
+interface KioskForm {
+  mobile: string;
+  name: string;
+  ownsBusiness: boolean | null;
+  businessName: string;
+  sector: string;
+  organization: string;
+  creativeDomains: string[];
+  notCreative: boolean;
+  email: string;
+  gender: string;
+  age: string;
+  purpose: string;
+  purposeOther: string;
+  eventId: string | null;
+}
+
+// What the kiosk may know about a returning visitor (migration 075): enough
+// to say "Welcome back" — never their real email, gender or age. Anything
+// left blank at check-in is filled from their last visit by the database.
+interface ReturningVisitor {
+  full_name: string;
+  sector: string;
+  organization: string;
+  designation: string;
+  creative_domains: string[];
+  masked_email: string | null;
+  has_email: boolean;
+}
+
+interface TodayEvent { id: string; title: string; start_time: string; end_time: string }
+
+const EMPTY_FORM: KioskForm = {
+  mobile: '', name: '', ownsBusiness: null, businessName: '', sector: '',
+  organization: '', creativeDomains: [], notCreative: false, email: '',
+  gender: '', age: '', purpose: '', purposeOther: '', eventId: null,
 };
+
+const MSME_SECTOR = 'MSME/Entrepreneur';
+const IDLE_WARN_MS = 45_000;
+const IDLE_GRACE_S = 15;
+const DONE_RESET_S = 7;
+
+const isValidEmail = (v: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? '';
+const newVisitId = (): string =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+      });
+
+const SECTOR_EMOJI: Record<string, string> = {
+  'Teacher/Academe': '🍎',
+  'Government Employee': '🏛️',
+  'Private Sector Employee': '💼',
+  'Freelancer/Remote Worker': '💻',
+  'Creative Professional': '🎨',
+  'Startup Founder/Innovator': '🚀',
+  'Civil Society/NGO': '🤝',
+  'Student/Researcher': '🎓',
+  Other: '✨',
+};
+const DOMAIN_EMOJI: Record<string, string> = {
+  'Audio & Music': '🎧',
+  'Film & Animation': '🎬',
+  'Visual Arts': '🎨',
+  'Digital Interactive Media': '🎮',
+  Design: '✏️',
+  Publishing: '📚',
+  Advertising: '📣',
+  'Cultural & Heritage': '🏺',
+  'Performing Arts': '🎭',
+  Other: '✨',
+};
+const PURPOSE_EMOJI: Record<string, string> = {
+  Explore: '🔭',
+  Coworking: '💻',
+  Meeting: '🤝',
+  'Equipment Use': '🎥',
+  'Content Creation': '🎬',
+  Research: '📚',
+  Collaboration: '🧩',
+  Event: '🎤',
+  'Virtual Office': '🏢',
+  Other: '✨',
+};
+const GENDERS: Array<{ value: string; emoji: string }> = [
+  { value: 'Male', emoji: '👨' },
+  { value: 'Female', emoji: '👩' },
+  { value: 'Non-binary', emoji: '🌈' },
+  { value: 'Prefer not to say', emoji: '🤐' },
+];
+const EMAIL_DOMAINS = ['@gmail.com', '@yahoo.com', '@outlook.com'];
+const NON_MSME_SECTORS = SECTOR_OPTIONS.filter((s) => s !== MSME_SECTOR);
+const FLOATERS = ['🎨', '🎬', '🎧', '💡', '🚀', '✨', '🎮', '📸', '🏪', '🎤', '💻', '🌟'];
+const CONFETTI_COLORS = ['#d946ef', '#8b5cf6', '#6366f1', '#14b8a6', '#f59e0b', '#ec4899'];
+
+/** The screens this visit will go through, given what we know so far.
+ *  Drives both "what comes next" and the progress bar. */
+function buildPath(f: KioskForm, hasEvents: boolean, returning: ReturningVisitor | null): Step[] {
+  const p: Step[] = [];
+  if (hasEvents) p.push('event');
+  p.push('mobile');
+  if (returning) {
+    p.push('welcome');
+  } else {
+    p.push('name', 'business');
+    if (f.ownsBusiness === false) p.push('sector', 'organization');
+    else p.push('business_name');
+    p.push('domains', 'email', 'gender', 'age');
+  }
+  if (!f.eventId) p.push('purpose');
+  return p;
+}
+
+/** Little confetti pop from wherever the screen was tapped. */
+function burst(e?: { clientX: number; clientY: number }, big = false): void {
+  const x = e ? e.clientX / window.innerWidth : 0.5;
+  const y = e ? e.clientY / window.innerHeight : 0.5;
+  confetti({
+    particleCount: big ? 40 : 14,
+    spread: big ? 90 : 60,
+    startVelocity: big ? 32 : 20,
+    scalar: big ? 0.9 : 0.7,
+    ticks: big ? 90 : 55,
+    origin: { x, y },
+    colors: CONFETTI_COLORS,
+    disableForReducedMotion: true,
+  });
+}
 
 // ══════════════════════════════════════════════════════════════════
 export default function CheckIn(): JSX.Element {
-  const navigate = useNavigate();
-  const [step, setStep] = useState<Step>('privacy');
+  const [history, setHistory] = useState<Step[]>(['privacy']);
+  const [direction, setDirection] = useState<'fwd' | 'back'>('fwd');
+  const [form, setForm] = useState<KioskForm>(EMPTY_FORM);
+  const [returning, setReturning] = useState<ReturningVisitor | null>(null);
+  const [todayEvents, setTodayEvents] = useState<TodayEvent[]>([]);
+  const [lookingUp, setLookingUp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [privacyConsent, setPrivacyConsent] = useState(false);
+  const [error, setError] = useState('');
+  const [shakeKey, setShakeKey] = useState(0);
+  const [idleLeft, setIdleLeft] = useState<number | null>(null);
+  const [doneLeft, setDoneLeft] = useState(DONE_RESET_S);
 
-  const [form, setForm] = useState({
-    mobile: '',
-    name: '',
-    sector: '',
-    creative_domains: [] as string[],
-    purpose_of_visit: [] as string[],
-    purpose_other_detail: '',
-    organization: '',
-    designation: '',
-    email: '',
-    gender: '',
-    age: '',
-  });
+  const step = history[history.length - 1];
+  const visitId = useRef(newVisitId());
+  const lastActivity = useRef(Date.now());
 
-  // What the kiosk is allowed to know about a returning visitor (see
-  // migration 075): enough to ask "Is this you?" — never their real email,
-  // gender or age. Blanks left at check-in are filled from their last visit
-  // by the database itself.
-  const [foundUser, setFoundUser] = useState<{
-    full_name: string;
-    sector?: string;
-    organization?: string;
-    designation?: string;
-    creative_domains?: string[];
-    masked_email?: string | null;
-    has_email: boolean;
-    has_gender: boolean;
-    has_age: boolean;
-  } | null>(null);
-
-  const [todayEvents, setTodayEvents] = useState<Array<{ id: string; title: string; start_time: string; end_time: string }>>([]);
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-
-  const [editingSector, setEditingSector] = useState(false);
-  const [editingName, setEditingName] = useState(false);
-  const [editingCreativeDomains, setEditingCreativeDomains] = useState(false);
-  const [editingOrganization, setEditingOrganization] = useState(false);
-  const [editingDesignation, setEditingDesignation] = useState(false);
-  const [editingEmail, setEditingEmail] = useState(false);
-  const [editingGender, setEditingGender] = useState(false);
-  const [editingAge, setEditingAge] = useState(false);
-
-  const update = useCallback((patch: Partial<typeof form>): void => {
-    setForm(prev => ({ ...prev, ...patch }));
+  const update = useCallback((patch: Partial<KioskForm>): void => {
+    setForm((prev) => ({ ...prev, ...patch }));
+    setError('');
   }, []);
 
-  // ── Fetch today's events ───────────────────────────────────────────
-  // `events` has no `date` column and its status enum is draft/published/
-  // cancelled (not approved/confirmed) — match the same table/values the
-  // public Events page queries, or this silently returns nothing.
+  const fail = (msg: string): void => {
+    setError(msg);
+    setShakeKey((k) => k + 1);
+  };
+
+  // ── Today's events ────────────────────────────────────────────
+  // A multi-date event's start_time/end_time only hold its FIRST day, so
+  // match today against event_dates (sessionOnDay) — or day 2+ vanishes.
   const fetchTodayEvents = useCallback(async (): Promise<void> => {
     try {
-      const now = new Date();
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).toISOString();
-      const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0).toISOString();
-      const { data, error } = await supabase
+      const { data, error: err } = await supabase
         .from('events')
-        .select('id, title, start_time, end_time')
-        .eq('status', 'published')
-        .lt('start_time', todayEnd)
-        .gte('end_time', todayStart)
-        .order('start_time');
-
-      if (error) throw error;
-      setTodayEvents(data || []);
+        .select('id, title, start_time, end_time, event_dates')
+        .eq('status', 'published');
+      if (err) throw err;
+      const today = new Date();
+      setTodayEvents(
+        (data ?? [])
+          .map((ev) => {
+            const s = sessionOnDay(ev, today);
+            return s ? { id: ev.id, title: ev.title, start_time: s.start.toISOString(), end_time: s.end.toISOString() } : null;
+          })
+          .filter((ev): ev is TodayEvent => ev !== null)
+          .sort((a, b) => a.start_time.localeCompare(b.start_time)),
+      );
     } catch (err) {
-      console.error('Error fetching today\'s events:', err);
+      console.error("Error fetching today's events:", err);
     }
   }, []);
 
-  // Fetch once on mount — needed before the privacy step's "Continue" button
-  // decides whether to route into the event-selection step at all.
-  useEffect(() => {
+  useEffect(() => { fetchTodayEvents(); }, [fetchTodayEvents]);
+
+  // ── Navigation ────────────────────────────────────────────────
+  const goTo = (next: Step, replace = false): void => {
+    setDirection('fwd');
+    setError('');
+    setHistory((h) => (replace ? [...h.slice(0, -1), next] : [...h, next]));
+  };
+
+  const resetKiosk = useCallback((): void => {
+    setForm(EMPTY_FORM);
+    setReturning(null);
+    setHistory(['privacy']);
+    setDirection('back');
+    setError('');
+    setIdleLeft(null);
+    setSubmitting(false);
+    setLookingUp(false);
+    visitId.current = newVisitId();
     fetchTodayEvents();
   }, [fetchTodayEvents]);
 
-  // ── Check returning user when mobile is entered ─────────────────
-  // Every branch below clears purpose_of_visit "ask every time" — except
-  // an event picked on the earlier event step must survive that clear, or
-  // it silently reappears as an unfilled required field later.
-  const checkReturning = useCallback(async (mobile: string) => {
-    if (mobile.length < 10) return;
-    const resetPurpose = selectedEventId ? ['Event'] : [];
-    try {
-      const { data } = await supabase.rpc('find_returning_user', { p_mobile: mobile });
-      if (data && data.length > 0) {
-        const user = data[0];
-        const cleanDomains: string[] = (user.creative_domains ?? []).filter(
-          (d: unknown): d is string => typeof d === 'string' && d.trim().length > 0,
-        );
-
-        setFoundUser({
-          full_name: user.full_name || '',
-          sector: user.sector || '',
-          organization: user.organization || '',
-          designation: user.designation || '',
-          creative_domains: cleanDomains,
-          masked_email: user.masked_email ?? null,
-          has_email: !!user.has_email,
-          has_gender: !!user.has_gender,
-          has_age: !!user.has_age,
-        });
-        // Email / gender / age start blank: typing one replaces what's on
-        // file, leaving it blank keeps it.
-        setForm(prev => ({
-          ...prev,
-          name: user.full_name || '',
-          sector: user.sector || '',
-          creative_domains: cleanDomains,
-          purpose_of_visit: resetPurpose,
-          purpose_other_detail: '',
-          organization: user.organization || '',
-          designation: user.designation || '',
-          email: '',
-          gender: '',
-          age: '',
-        }));
-        setStep('identify');
-      } else {
-        setFoundUser(null);
-        setForm(prev => ({
-          ...prev,
-          sector: '',
-          creative_domains: [],
-          purpose_of_visit: resetPurpose,
-          purpose_other_detail: '',
-          organization: '',
-          designation: '',
-          email: '',
-          gender: '',
-          age: '',
-        }));
-        setStep('newUser');
-      }
-    } catch {
-      setFoundUser(null);
-      setForm(prev => ({
-        ...prev,
-        sector: '',
-        creative_domains: [],
-        purpose_of_visit: resetPurpose,
-        purpose_other_detail: '',
-        organization: '',
-        designation: '',
-        email: '',
-        gender: '',
-        age: '',
-      }));
-      setStep('newUser');
-    }
-  }, [selectedEventId]);
-
-  // ── Number Pad Logic ────────────────────────────────────────────
-  const appendDigit = (d: string): void => {
-    if (form.mobile.length < 11) {
-      const newMobile = form.mobile + d;
-      update({ mobile: newMobile });
-      if (newMobile.length === 11) {
-        checkReturning(newMobile);
-      }
-    }
-  };
-  const deleteDigit = (): void => update({ mobile: form.mobile.slice(0, -1) });
-
-  // ── Physical Keyboard Input Handler ─────────────────────────────
-  const handleMobileInputChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    const value = e.target.value.replace(/[^0-9]/g, ''); // Only allow numbers
-    if (value.length <= 11) {
-      update({ mobile: value });
-      if (value.length === 11) {
-        checkReturning(value);
-      }
-    }
-  };
-
-  const handleMobileKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
-    if (e.key === 'Enter' && form.mobile.length >= 10) {
-      e.preventDefault();
-      goNext();
-    }
-  };
-
-  // ── Navigation ─────────────────────────────────────────────────
-  const goNext = (): void => {
-    if (step === 'privacy') setStep(todayEvents.length > 0 ? 'event' : 'mobile');
-    else if (step === 'event') setStep('mobile');
-  };
-
   const goBack = (): void => {
-    if (step === 'event') {
-      setStep('privacy');
-    } else if (step === 'mobile') {
-      if (todayEvents.length > 0) {
-        setStep('event');
-      } else {
-        navigate('/');
-      }
-    } else if (step === 'identify') {
-      setForm({
-        mobile: form.mobile,
-        name: '',
-        sector: '',
-        creative_domains: [],
-        purpose_of_visit: selectedEventId ? ['Event'] : [],
-        purpose_other_detail: '',
-        organization: '',
-        designation: '',
-        email: '',
-        gender: '',
-        age: '',
-      });
-      setFoundUser(null);
-      setStep('mobile');
-    } else if (step === 'purpose') {
-      setStep('identify');
-      setSelectedEventId(null);
-      if (form.purpose_of_visit.length === 1 && form.purpose_of_visit[0] === 'Event') {
-        update({ purpose_of_visit: [] });
-      }
-    } else if (step === 'newUser') {
-      setForm({
-        mobile: '',
-        name: '',
-        sector: '',
-        creative_domains: [],
-        purpose_of_visit: selectedEventId ? ['Event'] : [],
-        purpose_other_detail: '',
-        organization: '',
-        designation: '',
-        email: '',
-        gender: '',
-        age: '',
-      });
-      setFoundUser(null);
-      setStep('mobile');
+    if (history.length <= 1) return;
+    const prev = history[history.length - 2];
+    setDirection('back');
+    setError('');
+    // Back to the number screen = they may have mistyped it: start clean.
+    if (prev === 'mobile') {
+      setReturning(null);
+      setForm((f) => ({ ...EMPTY_FORM, eventId: f.eventId }));
     }
+    setHistory((h) => h.slice(0, -1));
   };
 
-  const handleYesThisIsMe = (): void => {
-    setStep('purpose');
-  };
-
-  // Picking a specific event locks purpose-of-visit to "Event" — no need to
-  // also ask them to pick from the general purpose chips. Switching back to
-  // "Just visiting" only clears that auto-picked purpose, never a manual one.
-  const handleSelectEvent = (eventId: string | null): void => {
-    setSelectedEventId(eventId);
-    if (eventId) {
-      update({ purpose_of_visit: ['Event'] });
-    } else if (form.purpose_of_visit.length === 1 && form.purpose_of_visit[0] === 'Event') {
-      update({ purpose_of_visit: [] });
-    }
-  };
-
-  const handleNotMe = (): void => {
-    // Keep the phone number, just let them enter their own name
-    setFoundUser(null);
-    setForm(prev => ({
-      ...prev,
-      name: '',
-      sector: '',
-      creative_domains: [],
-      purpose_of_visit: selectedEventId ? ['Event'] : [],
-      purpose_other_detail: '',
-      organization: '',
-      designation: '',
-      email: '',
-      gender: '',
-      age: '',
-    }));
-    setStep('newUser');
-  };
-
-  // ── Submit Check-In ────────────────────────────────────────────
-  const handleCheckIn = async (): Promise<void> => {
-    // Validate purpose of visit is always required
-    if (form.purpose_of_visit.length === 0) {
-      toast.error('Please select at least one purpose of visit');
-      return;
-    }
-    if (form.purpose_of_visit.includes('Other') && !form.purpose_other_detail.trim()) {
-      toast.error('Please tell us what "Other" means');
-      return;
-    }
-    if (!emailOk) {
-      toast.error('Please enter a valid email address');
-      return;
-    }
-    if (!isValidAge(form.age)) {
-      toast.error('Please enter a valid age (1–120)');
-      return;
-    }
-
+  // ── Submit ────────────────────────────────────────────────────
+  const submit = async (f: KioskForm): Promise<void> => {
+    if (submitting) return;
     setSubmitting(true);
+    const owns = f.ownsBusiness === true;
     try {
-      const { error } = await supabase.from('hub_attendance').insert({
-        mobile_number: form.mobile,
-        full_name: form.name || foundUser?.full_name,
-        sector: form.sector || foundUser?.sector || null,
-        creative_domains: form.creative_domains.length > 0 ? form.creative_domains : (foundUser?.creative_domains || null),
-        purpose_of_visit: form.purpose_of_visit, // Always use current selection (required)
-        purpose_other_detail: form.purpose_of_visit.includes('Other') ? form.purpose_other_detail.trim() : null,
-        organization: form.organization || foundUser?.organization || null,
-        designation: form.designation || foundUser?.designation || null,
+      const { error: err } = await supabase.from('hub_attendance').insert({
+        mobile_number: f.mobile,
+        full_name: returning ? returning.full_name : f.name.trim(),
+        sector: returning ? returning.sector || null : owns ? MSME_SECTOR : f.sector || null,
+        organization: returning
+          ? returning.organization || null
+          : owns ? f.businessName.trim() : f.organization.trim() || null,
+        designation: returning ? returning.designation || null : owns ? 'Owner' : null,
+        creative_domains: returning
+          ? (returning.creative_domains.length ? returning.creative_domains : null)
+          : f.notCreative ? null : f.creativeDomains,
+        purpose_of_visit: f.eventId ? ['Event'] : [f.purpose],
+        purpose_other_detail: !f.eventId && f.purpose === 'Other' ? f.purposeOther.trim() : null,
         // Left blank for a returning visitor = keep what's on file; the
         // database fills these from their last visit (migration 075).
-        email: form.email.trim() || null,
-        gender: form.gender || null,
-        age: form.age ? parseInt(form.age) : null,
-        event_id: selectedEventId || null, // Include selected event if any
+        email: f.email.trim() || null,
+        gender: f.gender || null,
+        age: f.age ? parseInt(f.age, 10) : null,
+        event_id: f.eventId,
         status: 'pending_entrance',
         privacy_consented: true,
         consent_timestamp: new Date().toISOString(),
-        is_walk_in: !foundUser,
+        is_walk_in: !returning,
       });
-
-      if (error) throw error;
-      setStep('success');
-      setSubmitting(false);
-      setSelectedEventId(null); // Reset event selection
-    } catch (err: unknown) {
-      toast.error(getErrorMessage(err, 'Check-in failed'));
+      if (err) throw err;
+      goTo('done');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Check-in failed — please try again'));
+    } finally {
       setSubmitting(false);
     }
   };
 
-  // ── Confetti Effect on Success ───────────────────────────────────
-  useEffect(() => {
-    if (step === 'success') {
-      // Fire confetti
-      const duration = 3000;
-      const end = Date.now() + duration;
+  /** Save the answer, then go to the next screen in this visit's path —
+   *  or check them in if that was the last one. */
+  const advance = (patch: Partial<KioskForm> = {}): void => {
+    const next = { ...form, ...patch };
+    setForm(next);
+    setError('');
+    const path = buildPath(next, todayEvents.length > 0, returning);
+    const i = path.indexOf(step);
+    const target = i >= 0 ? path[i + 1] : path[0];
+    if (target) goTo(target);
+    else submit(next);
+  };
 
-      const frame = (): void => {
-        confetti({
-          particleCount: 5,
-          angle: 60,
-          spread: 55,
-          origin: { x: 0 },
-          colors: ['#10b981', '#14b8a6', '#8b5cf6', '#6366f1']
+  // ── Returning-visitor lookup ──────────────────────────────────
+  const lookUp = async (mobile: string): Promise<void> => {
+    setLookingUp(true);
+    try {
+      const { data } = await supabase.rpc('find_returning_user', { p_mobile: mobile });
+      const u = Array.isArray(data) && data.length > 0 ? data[0] : null;
+      if (u) {
+        setReturning({
+          full_name: u.full_name || '',
+          sector: u.sector || '',
+          organization: u.organization || '',
+          designation: u.designation || '',
+          creative_domains: (u.creative_domains ?? []).filter(
+            (d: unknown): d is string => typeof d === 'string' && d.trim().length > 0,
+          ),
+          masked_email: u.masked_email ?? null,
+          has_email: !!u.has_email,
         });
-        confetti({
-          particleCount: 5,
-          angle: 120,
-          spread: 55,
-          origin: { x: 1 },
-          colors: ['#10b981', '#14b8a6', '#8b5cf6', '#6366f1']
-        });
-
-        if (Date.now() < end) {
-          requestAnimationFrame(frame);
-        }
-      };
-
-      frame();
-
-      // Navigate back to privacy notice after celebration
-      const timer = setTimeout(() => {
-        setForm({
-          mobile: '',
-          name: '',
-          sector: '',
-          creative_domains: [],
-          purpose_of_visit: [],
-          purpose_other_detail: '',
-          organization: '',
-          designation: '',
-          email: '',
-          gender: '',
-          age: '',
-        });
-        setFoundUser(null);
-        setStep('privacy');
-      }, duration + 500);
-
-      return () => clearTimeout(timer);
+        goTo('welcome');
+      } else {
+        setReturning(null);
+        goTo('name');
+      }
+    } catch {
+      setReturning(null);
+      goTo('name');
+    } finally {
+      setLookingUp(false);
     }
+  };
+
+  const setMobile = (value: string): void => {
+    const digits = value.replace(/\D/g, '').slice(0, 11);
+    update({ mobile: digits });
+    if (digits.length === 11) {
+      if (!digits.startsWith('09')) {
+        fail('PH mobile numbers start with 09');
+        return;
+      }
+      lookUp(digits);
+    }
+  };
+
+  // ── Age screen: physical keyboard works as well as the keypad ──
+  useEffect(() => {
+    if (step !== 'age') return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (/^\d$/.test(e.key)) {
+        setForm((f) => (f.age.length < 3 ? { ...f, age: (f.age + e.key).replace(/^0+/, '') } : f));
+        setError('');
+      } else if (e.key === 'Backspace') {
+        setForm((f) => ({ ...f, age: f.age.slice(0, -1) }));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [step]);
 
-  // Returning visitors can have an email already on file (foundUser) or one
-  // just typed this visit (form) — either satisfies the requirement.
-  const effectiveEmail = form.email.trim();
-  // A returning visitor with an email on file doesn't have to retype it.
-  const emailOk = isValidEmail(effectiveEmail) || (!effectiveEmail && !!foundUser?.has_email);
-  const emailOnFileLabel = foundUser?.has_email ? (foundUser.masked_email || 'Email on file') : null;
+  // ── Drop-off counter (migration 076) ──────────────────────────
+  // Fire-and-forget: if the table isn't there yet, nothing breaks.
+  useEffect(() => {
+    if (step === 'privacy') return;
+    supabase.from('kiosk_funnel').insert({ visit_id: visitId.current, step }).then(() => undefined);
+  }, [step]);
 
-  // Radio-style single-select: pass a 1-item `selected` array and have
-  // `onSelect` replace the value outright (never toggle it back off).
-  const renderSingleSelectChips = (
-    options: readonly string[],
-    value: string,
-    onSelect: (value: string) => void,
-    size: 'sm' | 'lg' = 'lg'
-  ): JSX.Element => (
-    <ChipGrid options={options} selected={value ? [value] : []} onSelect={onSelect} size={size} />
+  // ── Walk-away reset ───────────────────────────────────────────
+  useEffect(() => {
+    const touch = (): void => {
+      lastActivity.current = Date.now();
+      setIdleLeft(null);
+    };
+    window.addEventListener('pointerdown', touch);
+    window.addEventListener('keydown', touch);
+    return () => {
+      window.removeEventListener('pointerdown', touch);
+      window.removeEventListener('keydown', touch);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (step === 'privacy' || step === 'done') return;
+    lastActivity.current = Date.now();
+    const t = setInterval(() => {
+      const idle = Date.now() - lastActivity.current;
+      if (idle < IDLE_WARN_MS) return;
+      const left = IDLE_GRACE_S - Math.floor((idle - IDLE_WARN_MS) / 1000);
+      if (left <= 0) {
+        supabase.from('kiosk_funnel').insert({ visit_id: visitId.current, step: 'timeout' }).then(() => undefined);
+        resetKiosk();
+      } else {
+        setIdleLeft(left);
+      }
+    }, 500);
+    return () => clearInterval(t);
+  }, [step, resetKiosk]);
+
+  // ── Celebration + auto-reset ──────────────────────────────────
+  useEffect(() => {
+    if (step !== 'done') return;
+    const end = Date.now() + 2500;
+    const frame = (): void => {
+      confetti({ particleCount: 6, angle: 60, spread: 60, origin: { x: 0 }, colors: CONFETTI_COLORS, disableForReducedMotion: true });
+      confetti({ particleCount: 6, angle: 120, spread: 60, origin: { x: 1 }, colors: CONFETTI_COLORS, disableForReducedMotion: true });
+      if (Date.now() < end) requestAnimationFrame(frame);
+    };
+    frame();
+    setDoneLeft(DONE_RESET_S);
+    const t = setInterval(() => setDoneLeft((s) => s - 1), 1000);
+    return () => clearInterval(t);
+  }, [step]);
+
+  useEffect(() => {
+    if (step === 'done' && doneLeft <= 0) resetKiosk();
+  }, [step, doneLeft, resetKiosk]);
+
+  // ── Progress ──────────────────────────────────────────────────
+  const path = buildPath(form, todayEvents.length > 0, returning);
+  const idx = path.indexOf(step);
+  const progress = step === 'done' ? 1 : idx < 0 ? 0 : idx / path.length;
+  const showProgress = step !== 'privacy' && step !== 'done';
+  const cheer =
+    progress >= 0.8 ? 'Almost done! 🏁' : progress >= 0.5 ? "Halfway there! You're doing great ✨" : null;
+
+  const name1 = firstName(returning?.full_name || form.name);
+  const domainSubject = form.ownsBusiness && form.businessName.trim() ? form.businessName.trim() : 'your work';
+
+  // ══════════════════════════════════════════════════════════════
+  // Screens
+  // ══════════════════════════════════════════════════════════════
+  const header = (emoji: string, title: string, subtitle?: string, anim = 'k-bob'): JSX.Element => (
+    <div className="text-center mb-6">
+      <div className={`text-6xl sm:text-7xl mb-3 inline-block ${anim}`} aria-hidden="true">{emoji}</div>
+      <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-500 dark:from-violet-300 dark:via-fuchsia-300 dark:to-pink-300 bg-clip-text text-transparent leading-tight">
+        {title}
+      </h1>
+      {subtitle && <p className="mt-2 text-sm sm:text-base text-slate-500 dark:text-white/60">{subtitle}</p>}
+    </div>
   );
 
-  // ══════════════════════════════════════════════════════════════════
-  // RENDER
-  // ══════════════════════════════════════════════════════════════════
+  const nextButton = (onClick: () => void, label = 'Next', emoji?: string): JSX.Element => (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={submitting}
+      className="k-shine group relative w-full mt-6 flex items-center justify-center gap-2 py-4 rounded-2xl text-lg font-extrabold text-white bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-500 shadow-xl shadow-fuchsia-500/30 hover:shadow-fuchsia-500/50 hover:-translate-y-0.5 active:scale-[0.97] transition-all disabled:opacity-60"
+    >
+      {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : (
+        <>
+          {label} {emoji ? <span aria-hidden="true">{emoji}</span> : <ArrowRight className="h-5 w-5 group-hover:translate-x-1 transition-transform" />}
+        </>
+      )}
+    </button>
+  );
+
+  const errorLine = error ? (
+    <p key={shakeKey} className="k-shake mt-3 text-center text-sm font-bold text-rose-500 dark:text-rose-300">{error}</p>
+  ) : null;
+
+  const bigInput = (props: {
+    value: string; onChange: (v: string) => void; placeholder: string;
+    type?: string; inputMode?: 'text' | 'email' | 'numeric'; onEnter: () => void; autoCapitalize?: string;
+    roomForBadge?: boolean;
+  }): JSX.Element => (
+    <input
+      type={props.type ?? 'text'}
+      inputMode={props.inputMode}
+      value={props.value}
+      onChange={(e) => props.onChange(e.target.value)}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); props.onEnter(); } }}
+      placeholder={props.placeholder}
+      autoFocus
+      autoComplete="off"
+      autoCapitalize={props.autoCapitalize}
+      className={`w-full text-center ${props.roomForBadge ? 'text-xl sm:text-2xl px-14' : 'text-2xl sm:text-3xl px-5'} font-bold bg-violet-50/70 dark:bg-white/10 border-4 border-violet-200 dark:border-white/15 rounded-3xl py-5 text-slate-900 dark:text-white placeholder:text-slate-300 dark:placeholder:text-white/25 focus:outline-none focus:border-fuchsia-400 focus:ring-8 focus:ring-fuchsia-400/15 transition-all`}
+    />
+  );
+
+  /** Big tappable tile. `onPick` gets the tap event for the confetti pop. */
+  const tile = (opts: {
+    key: string; emoji: string; label: string; sub?: string; selected?: boolean;
+    color: number; onPick: (e: React.MouseEvent) => void; wide?: boolean;
+  }): JSX.Element => (
+    <button
+      key={opts.key}
+      type="button"
+      onClick={opts.onPick}
+      className={`k-pop group relative flex items-center gap-3 text-left rounded-2xl border-[3px] px-4 py-4 transition-all duration-200 hover:-translate-y-1 active:scale-95 ${
+        opts.wide ? 'col-span-full' : ''
+      } ${
+        opts.selected
+          ? `bg-gradient-to-br ${CHIP_GRADIENTS[opts.color % CHIP_GRADIENTS.length]} text-white border-transparent shadow-xl scale-[1.03]`
+          : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-700 dark:text-white/85 hover:border-fuchsia-300 dark:hover:border-fuchsia-400/50 hover:shadow-lg'
+      }`}
+      style={{ animationDelay: `${(opts.color % 10) * 35}ms` }}
+    >
+      <span className={`text-3xl transition-transform duration-300 group-hover:scale-125 group-hover:-rotate-6 ${opts.selected ? 'scale-110' : ''}`} aria-hidden="true">
+        {opts.emoji}
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block font-bold text-[15px] leading-snug">{opts.label}</span>
+        {opts.sub && <span className={`block text-xs mt-0.5 ${opts.selected ? 'text-white/85' : 'text-slate-400 dark:text-white/50'}`}>{opts.sub}</span>}
+      </span>
+      {opts.selected && (
+        <span className="k-pop h-7 w-7 rounded-full bg-white/25 flex items-center justify-center flex-shrink-0">
+          <Check className="h-4 w-4" />
+        </span>
+      )}
+    </button>
+  );
+
+  const keypad = (onDigit: (d: string) => void, onDelete: () => void): JSX.Element => (
+    <div className="grid grid-cols-3 gap-2.5 mt-5">
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((k, i) =>
+        k === '' ? <div key={i} /> : (
+          <button
+            key={i}
+            type="button"
+            onClick={(e) => { if (k === 'del') onDelete(); else { onDigit(k); burst(e); } }}
+            aria-label={k === 'del' ? 'Delete' : k}
+            className={`h-16 rounded-2xl text-2xl font-extrabold transition-all duration-150 active:scale-90 ${
+              k === 'del'
+                ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-500 dark:text-rose-300 hover:bg-rose-200 flex items-center justify-center'
+                : 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-white hover:bg-gradient-to-br hover:from-violet-500 hover:to-fuchsia-500 hover:text-white hover:shadow-lg'
+            }`}
+          >
+            {k === 'del' ? <Delete className="h-6 w-6" /> : k}
+          </button>
+        ),
+      )}
+    </div>
+  );
+
+  const renderStep = (): JSX.Element => {
+    switch (step) {
+      // ── Privacy / start ──────────────────────────────────────
+      case 'privacy':
+        return (
+          <div>
+            {header('👋', 'Hi there! Welcome to the Hub', 'Check in takes about a minute. Ready?', 'k-wave')}
+            <div className="rounded-3xl bg-gradient-to-br from-violet-50 to-fuchsia-50 dark:from-white/5 dark:to-white/5 border-2 border-violet-100 dark:border-white/10 p-4 text-[13px] text-slate-600 dark:text-white/70 space-y-2.5">
+              <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-white">
+                <ShieldCheck className="h-5 w-5 text-emerald-500" /> Your privacy (RA 10173)
+              </div>
+              <p>
+                The <b className="text-slate-800 dark:text-white">Digital Creatives Innovation Hub</b>, a DTI Shared Service Facility, collects your details for:
+              </p>
+              <ul className="space-y-1.5">
+                <li>📊 <b className="text-slate-800 dark:text-white/90">DTI SSF monitoring</b>: attendance tracking for the Department of Trade and Industry</li>
+                <li>🎨 <b className="text-slate-800 dark:text-white/90">PCIDA reporting</b>: creative industry data under RA 11904</li>
+                <li>🤝 <b className="text-slate-800 dark:text-white/90">Hub services</b>: coworking and creative services for you</li>
+              </ul>
+              <p className="text-xs text-slate-400 dark:text-white/45 pt-1">
+                We never share your data with third parties for commercial purposes. You can ask the Hub Secretariat to see, correct or delete it anytime.
+              </p>
+            </div>
+            {nextButton(() => { burst(undefined, true); goTo(todayEvents.length > 0 ? 'event' : 'mobile'); }, "I agree, let's go!", '🚀')}
+            <p className="text-center text-[11px] text-slate-400 dark:text-white/40 mt-2">
+              Tapping the button means you consent to the collection and use of your data as described above.
+            </p>
+          </div>
+        );
+
+      // ── Today's events ───────────────────────────────────────
+      case 'event':
+        return (
+          <div>
+            {header('🎤', 'Here for an event today?', 'Tap one')}
+            <div className="grid gap-3">
+              {todayEvents.map((ev, i) =>
+                tile({
+                  key: ev.id, emoji: '🎟️', label: ev.title, color: i + 3,
+                  sub: `${format(new Date(ev.start_time), 'h:mm a')} – ${format(new Date(ev.end_time), 'h:mm a')}`,
+                  selected: form.eventId === ev.id,
+                  onPick: (e) => { burst(e); advance({ eventId: ev.id }); },
+                }),
+              )}
+              {tile({
+                key: 'none', emoji: '🚶', label: 'Nope, just visiting', color: 1,
+                selected: false, onPick: (e) => { burst(e); advance({ eventId: null }); },
+              })}
+            </div>
+          </div>
+        );
+
+      // ── Mobile number ────────────────────────────────────────
+      case 'mobile':
+        return (
+          <div>
+            {header('📱', "What's your mobile number?", "We'll remember you next time ✨")}
+            <div className="relative">
+              <input
+                type="tel"
+                inputMode="numeric"
+                value={form.mobile}
+                onChange={(e) => setMobile(e.target.value)}
+                placeholder="09XX XXX XXXX"
+                autoFocus
+                className="w-full text-center font-mono text-3xl sm:text-4xl font-extrabold tracking-[0.15em] bg-violet-50/70 dark:bg-white/10 border-4 border-violet-200 dark:border-white/15 rounded-3xl px-4 py-5 text-slate-900 dark:text-white placeholder:text-slate-300 dark:placeholder:text-white/20 focus:outline-none focus:border-fuchsia-400 focus:ring-8 focus:ring-fuchsia-400/15"
+              />
+              {lookingUp && (
+                <div className="absolute inset-0 rounded-3xl bg-white/85 dark:bg-slate-900/85 flex items-center justify-center gap-2 font-bold text-violet-600 dark:text-violet-300">
+                  <Loader2 className="h-5 w-5 animate-spin" /> Looking you up…
+                </div>
+              )}
+            </div>
+            {/* 11 lights that fill up as they type */}
+            <div className="flex justify-center gap-1.5 mt-3" aria-hidden="true">
+              {Array.from({ length: 11 }).map((_, i) => (
+                <span
+                  key={i}
+                  className={`h-2.5 w-2.5 rounded-full transition-all duration-300 ${
+                    i < form.mobile.length ? 'bg-gradient-to-br from-violet-500 to-fuchsia-500 scale-125 shadow shadow-fuchsia-400/50' : 'bg-slate-200 dark:bg-white/15'
+                  }`}
+                />
+              ))}
+            </div>
+            {errorLine}
+            {keypad((d) => setMobile(form.mobile + d), () => update({ mobile: form.mobile.slice(0, -1) }))}
+          </div>
+        );
+
+      // ── Returning visitor ────────────────────────────────────
+      case 'welcome': {
+        const r = returning;
+        const initials = (r?.full_name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
+        const line = [r?.organization, r?.sector].filter(Boolean).join(' · ');
+        return (
+          <div>
+            {header('🥳', `Welcome back, ${name1 || 'friend'}!`, 'So good to see you again', 'k-tada')}
+            <div className="k-pop rounded-3xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 p-[3px] shadow-2xl shadow-fuchsia-500/30">
+              <div className="rounded-[1.35rem] bg-white dark:bg-slate-900 px-5 py-6 flex items-center gap-4">
+                <div className="relative">
+                  <span className="absolute inset-0 rounded-full bg-fuchsia-400 animate-ping opacity-30" />
+                  <div className="relative h-16 w-16 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white text-2xl font-extrabold flex items-center justify-center shadow-lg">
+                    {initials || '🙂'}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xl font-extrabold text-slate-900 dark:text-white truncate">{r?.full_name}</p>
+                  {line && <p className="text-sm text-slate-500 dark:text-white/60 truncate">{line}</p>}
+                </div>
+              </div>
+            </div>
+            {nextButton(() => { burst(undefined, true); advance(); }, "That's me!", '🙌')}
+            <button
+              type="button"
+              onClick={() => { setReturning(null); update({ name: '' }); goTo('name', true); }}
+              className="w-full mt-3 py-3 rounded-2xl text-sm font-bold text-slate-400 dark:text-white/50 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all"
+            >
+              Not me
+            </button>
+          </div>
+        );
+      }
+
+      // ── Name ─────────────────────────────────────────────────
+      case 'name': {
+        const go = (): void => (form.name.trim().length < 2 ? fail('Type your name first 🙂') : advance());
+        return (
+          <div>
+            {header('😊', "What's your name?", 'Nice to meet you!')}
+            {bigInput({ value: form.name, onChange: (v) => update({ name: v }), placeholder: 'Juan Dela Cruz', onEnter: go, autoCapitalize: 'words' })}
+            <div className="h-14 flex items-center justify-center">
+              {firstName(form.name).length >= 2 && (
+                <span key={firstName(form.name)} className="k-pop inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-amber-100 to-pink-100 dark:from-amber-500/20 dark:to-pink-500/20 text-lg font-extrabold text-pink-600 dark:text-pink-200">
+                  Hi, {firstName(form.name)}! <span className="k-wave inline-block">👋</span>
+                </span>
+              )}
+            </div>
+            {errorLine}
+            {nextButton(go)}
+          </div>
+        );
+      }
+
+      // ── Business owner? ──────────────────────────────────────
+      case 'business':
+        return (
+          <div>
+            {header('🏪', `${name1 ? `${name1}, do` : 'Do'} you own or run a business?`, 'Any size: sari-sari store, online shop, studio, food stall, anything!')}
+            <div className="grid gap-4">
+              <button
+                type="button"
+                onClick={(e) => { burst(e, true); advance({ ownsBusiness: true }); }}
+                className="k-pop group relative overflow-hidden rounded-3xl p-6 text-left bg-gradient-to-br from-amber-400 via-orange-500 to-pink-500 text-white shadow-xl shadow-orange-500/30 hover:-translate-y-1 hover:shadow-2xl active:scale-95 transition-all"
+              >
+                <span className="absolute -right-4 -bottom-6 text-8xl opacity-25 group-hover:scale-110 group-hover:-rotate-12 transition-transform duration-500" aria-hidden="true">🏪</span>
+                <span className="block text-4xl mb-2" aria-hidden="true">🙌</span>
+                <span className="block text-2xl font-extrabold">Yes, I do!</span>
+                <span className="block text-sm text-white/85">I own, co-own or run a business</span>
+              </button>
+              <button
+                type="button"
+                onClick={(e) => { burst(e); advance({ ownsBusiness: false }); }}
+                className="k-pop group relative overflow-hidden rounded-3xl p-6 text-left bg-gradient-to-br from-sky-400 via-indigo-500 to-violet-600 text-white shadow-xl shadow-indigo-500/30 hover:-translate-y-1 hover:shadow-2xl active:scale-95 transition-all"
+                style={{ animationDelay: '80ms' }}
+              >
+                <span className="absolute -right-4 -bottom-6 text-8xl opacity-25 group-hover:scale-110 group-hover:rotate-12 transition-transform duration-500" aria-hidden="true">🙋</span>
+                <span className="block text-4xl mb-2" aria-hidden="true">👋</span>
+                <span className="block text-2xl font-extrabold">Not right now</span>
+                <span className="block text-sm text-white/85">I'm a student, employee, freelancer…</span>
+              </button>
+            </div>
+          </div>
+        );
+
+      // ── Business name (MSME) ─────────────────────────────────
+      case 'business_name': {
+        const go = (): void => (form.businessName.trim().length < 2 ? fail("What's your business called? 🏪") : advance());
+        const shown = form.businessName.trim() || 'Your Business';
+        return (
+          <div>
+            {header('✨', "What's your business called?", 'Your shop, brand or company name')}
+            {/* Live storefront sign */}
+            <div className="mx-auto max-w-sm mb-5" aria-hidden="true">
+              <div className="h-7 rounded-t-2xl k-awning shadow-md" />
+              <div className="relative bg-gradient-to-b from-amber-50 to-orange-50 dark:from-slate-800 dark:to-slate-800 border-x-4 border-b-4 border-amber-200 dark:border-white/10 rounded-b-2xl px-4 pt-4 pb-5 text-center">
+                <span className="k-blink absolute top-2 right-3 text-[10px] font-black tracking-widest px-2 py-0.5 rounded bg-pink-500 text-white shadow shadow-pink-500/60">OPEN</span>
+                <p key={shown} className={`k-pop text-2xl font-black break-words ${form.businessName.trim() ? 'text-orange-600 dark:text-amber-300' : 'text-slate-300 dark:text-white/25'}`}>
+                  {shown}
+                </p>
+              </div>
+            </div>
+            {bigInput({ value: form.businessName, onChange: (v) => update({ businessName: v }), placeholder: 'Tindahan ni Juan', onEnter: go, autoCapitalize: 'words' })}
+            <p className="mt-3 text-center">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-200 text-xs font-bold">
+                🏆 You'll be counted as an MSME
+              </span>
+            </p>
+            {errorLine}
+            {nextButton(go)}
+          </div>
+        );
+      }
+
+      // ── Not a business owner: what describes you ─────────────
+      case 'sector':
+        return (
+          <div>
+            {header('🧭', 'What best describes you?', 'Tap one')}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {NON_MSME_SECTORS.map((s, i) =>
+                tile({
+                  key: s, emoji: SECTOR_EMOJI[s] ?? '✨', label: s.replace('/', ' / '), color: i,
+                  selected: form.sector === s, onPick: (e) => { burst(e); advance({ sector: s }); },
+                }),
+              )}
+            </div>
+          </div>
+        );
+
+      case 'organization':
+        return (
+          <div>
+            {header('🏢', 'Where do you work or study?', 'School, office, agency or company. Optional!')}
+            {bigInput({ value: form.organization, onChange: (v) => update({ organization: v }), placeholder: 'MSU-IIT', onEnter: () => advance(), autoCapitalize: 'words' })}
+            {nextButton(() => advance(), form.organization.trim() ? 'Next' : 'Skip')}
+          </div>
+        );
+
+      // ── Creative fields ──────────────────────────────────────
+      case 'domains': {
+        const toggle = (d: string, e: React.MouseEvent): void => {
+          const on = form.creativeDomains.includes(d);
+          if (!on) burst(e);
+          update({ notCreative: false, creativeDomains: on ? form.creativeDomains.filter((x) => x !== d) : [...form.creativeDomains, d] });
+        };
+        const go = (): void =>
+          form.creativeDomains.length === 0 && !form.notCreative ? fail('Pick at least one, or "Not in creative industries"') : advance();
+        return (
+          <div>
+            {header('🎨', `Is ${domainSubject} in a creative field?`, 'Tap all that apply')}
+            <div className="grid grid-cols-2 gap-2.5">
+              {PCIDA_DOMAINS.map((d, i) =>
+                tile({
+                  key: d, emoji: DOMAIN_EMOJI[d] ?? '✨', label: d === 'Other' ? 'Other creative' : d.replace(' & ', ' and '), color: i,
+                  selected: form.creativeDomains.includes(d), onPick: (e) => toggle(d, e),
+                }),
+              )}
+              {tile({
+                key: 'none', emoji: '🚫', label: 'Not in creative industries', color: 7, wide: true,
+                selected: form.notCreative,
+                onPick: () => update({ notCreative: !form.notCreative, creativeDomains: [] }),
+              })}
+            </div>
+            {errorLine}
+            {nextButton(go)}
+          </div>
+        );
+      }
+
+      // ── Email ────────────────────────────────────────────────
+      case 'email': {
+        // Optional: blank skips, but anything typed has to look like an email.
+        const go = (): void =>
+          !form.email.trim() || isValidEmail(form.email) ? advance() : fail('That email looks off. Check it? 🧐');
+        const addDomain = (d: string): void => {
+          const local = form.email.split('@')[0];
+          update({ email: `${local}${d}` });
+        };
+        return (
+          <div>
+            {header('💌', "What's your email?", 'Optional. For event invites and DTI programs, no spam 🤞')}
+            <div className="relative">
+              {bigInput({ value: form.email, onChange: (v) => update({ email: v.replace(/\s/g, '') }), placeholder: 'juan@gmail.com', type: 'email', inputMode: 'email', onEnter: go, autoCapitalize: 'none', roomForBadge: true })}
+              {isValidEmail(form.email) && (
+                <span className="k-pop absolute right-4 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/40">
+                  <Check className="h-5 w-5" />
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap justify-center gap-2 mt-3">
+              {EMAIL_DOMAINS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  // Keep the keyboard on the email box, so Enter still means "Next".
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => addDomain(d)}
+                  className="px-3.5 py-2 rounded-full text-sm font-bold bg-violet-100 dark:bg-white/10 text-violet-700 dark:text-violet-200 hover:bg-violet-200 dark:hover:bg-white/20 active:scale-95 transition-all"
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+            {errorLine}
+            {nextButton(go, form.email.trim() ? 'Next' : 'Skip')}
+          </div>
+        );
+      }
+
+      // ── Gender ───────────────────────────────────────────────
+      case 'gender':
+        return (
+          <div>
+            {header('🙂', 'How do you identify?', 'Tap one')}
+            <div className="grid grid-cols-2 gap-3">
+              {GENDERS.map((g, i) =>
+                tile({
+                  key: g.value, emoji: g.emoji, label: g.value, color: i * 2 + 1,
+                  selected: form.gender === g.value, onPick: (e) => { burst(e); advance({ gender: g.value }); },
+                }),
+              )}
+            </div>
+          </div>
+        );
+
+      // ── Age ──────────────────────────────────────────────────
+      case 'age': {
+        const n = Number(form.age);
+        const go = (): void => (!form.age || (n >= 1 && n <= 120) ? advance() : fail('Hmm, that age looks off 🤔'));
+        return (
+          <div>
+            {header('🎂', 'How old are you?', 'Optional, skip if you like')}
+            <div className="text-center">
+              <span key={form.age} className={`k-pop inline-block min-w-[8rem] text-6xl font-black ${form.age ? 'bg-gradient-to-r from-violet-600 to-pink-500 bg-clip-text text-transparent' : 'text-slate-200 dark:text-white/15'}`}>
+                {form.age || '--'}
+              </span>
+            </div>
+            {errorLine}
+            {keypad(
+              (d) => { if (form.age.length < 3) update({ age: (form.age + d).replace(/^0+/, '') }); },
+              () => update({ age: form.age.slice(0, -1) }),
+            )}
+            {nextButton(go, form.age ? 'Next' : 'Skip')}
+          </div>
+        );
+      }
+
+      // ── Purpose ──────────────────────────────────────────────
+      case 'purpose': {
+        const picking = form.purpose === 'Other';
+        return (
+          <div>
+            {header('🎯', 'What brings you here today?', submitting ? 'Checking you in…' : 'Tap one')}
+            <div className="grid grid-cols-2 gap-2.5">
+              {PURPOSE_OF_VISIT_OPTIONS.map((p, i) =>
+                tile({
+                  key: p, emoji: PURPOSE_EMOJI[p] ?? '✨', label: p, color: i,
+                  selected: form.purpose === p,
+                  onPick: (e) => {
+                    if (submitting) return;
+                    burst(e);
+                    if (p === 'Other') update({ purpose: 'Other' });
+                    else advance({ purpose: p });
+                  },
+                }),
+              )}
+            </div>
+            {picking && (
+              <div className="k-in-fwd mt-4">
+                {bigInput({
+                  value: form.purposeOther, onChange: (v) => update({ purposeOther: v }), placeholder: 'Tell us a bit',
+                  onEnter: () => (form.purposeOther.trim() ? advance() : fail('Tell us a bit about it')),
+                })}
+                {errorLine}
+                {nextButton(() => (form.purposeOther.trim() ? advance() : fail('Tell us a bit about it')), 'Check me in', '🎉')}
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      // ── Done ─────────────────────────────────────────────────
+      case 'done': {
+        const isMsme = !returning && form.ownsBusiness && form.businessName.trim();
+        return (
+          <div className="text-center py-2">
+            <div className="relative mx-auto mb-5 h-28 w-28">
+              <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-30" />
+              <div className="k-tada relative h-28 w-28 rounded-full bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-500 flex items-center justify-center shadow-2xl shadow-emerald-500/40">
+                <Check className="h-14 w-14 text-white" strokeWidth={3} />
+              </div>
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-black bg-gradient-to-r from-emerald-500 via-teal-500 to-violet-600 bg-clip-text text-transparent">
+              You're in{name1 ? `, ${name1}` : ''}! 🎉
+            </h1>
+            <p className="mt-2 text-slate-500 dark:text-white/60">
+              {returning ? 'Great to have you back.' : 'Welcome to the Digital Creatives Hub!'} Say hi to our staff at the front desk 👋
+            </p>
+            {isMsme && (
+              <div className="k-pop mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-100 to-orange-100 dark:from-amber-500/20 dark:to-orange-500/20 border-2 border-amber-300 dark:border-amber-400/30 text-amber-800 dark:text-amber-200 font-bold">
+                🏪 {form.businessName.trim()} <span className="text-xs font-black px-2 py-0.5 rounded-full bg-amber-500 text-white">MSME</span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={resetKiosk}
+              className="block w-full mt-7 py-3.5 rounded-2xl font-extrabold text-white bg-gradient-to-r from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/30 hover:-translate-y-0.5 active:scale-95 transition-all"
+            >
+              Done
+            </button>
+            <p className="mt-2 text-xs text-slate-400 dark:text-white/40">Next guest in {doneLeft}…</p>
+          </div>
+        );
+      }
+    }
+  };
+
+  // ══════════════════════════════════════════════════════════════
   return (
     <>
       <Helmet>
         <title>Check-In - Digital Creatives Hub Iligan</title>
         <meta name="description" content="Walk-in check-in kiosk for Digital Creatives Hub Iligan. Register your visit and check into available events." />
       </Helmet>
-      <div className="min-h-screen bg-gradient-to-br from-fuchsia-600 via-violet-600 to-indigo-600 dark:from-fuchsia-900 dark:via-violet-900 dark:to-indigo-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* ── Bright kiosk card ── */}
-        <div className="bg-white dark:bg-slate-900 rounded-[2rem] shadow-2xl shadow-black/30 border-4 border-white/50 dark:border-slate-700/60 p-6 sm:p-8">
-          {/* Header */}
-          <div className="text-center mb-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 shadow-md mb-3">
-              <Sparkles className="h-3.5 w-3.5 text-white" />
-              <span className="text-[11px] font-bold text-white uppercase tracking-wider">DCIH Check-In Kiosk</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold bg-gradient-to-r from-violet-600 to-fuchsia-600 dark:from-violet-300 dark:to-fuchsia-300 bg-clip-text text-transparent">
-              {step === 'privacy' && 'Data Privacy Notice'}
-              {step === 'event' && "Joining Today's Event?"}
-              {step === 'mobile' && 'Enter Your Mobile Number'}
-              {step === 'identify' && 'Is this you?'}
-              {step === 'purpose' && (selectedEventId ? 'Confirm Your Details' : 'What brings you here?')}
-              {step === 'newUser' && 'Welcome!'}
-              {step === 'success' && 'Welcome to the Hub!'}
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-white/50 mt-1 font-medium">
-              {step === 'privacy' && 'Please read before proceeding'}
-              {step === 'event' && 'Select an event, or continue as a general visit'}
-              {step === 'mobile' && 'Use the keypad below or type on keyboard'}
-              {step === 'identify' && 'We found a previous visitor with this number'}
-              {step === 'purpose' && (selectedEventId ? "You're all set — review your info below" : 'Select all that apply')}
-              {step === 'newUser' && 'Let us know your name'}
-              {step === 'success' && '🎉'}
-            </p>
-          </div>
+      <style>{KIOSK_CSS}</style>
 
-          {/* ═══ STEP 0: DATA PRIVACY CONSENT (RA 10173) ═══ */}
-          {step === 'privacy' && (
-            <div>
-              <div className="bg-violet-50 dark:bg-violet-900/20 border-2 border-violet-200 dark:border-violet-800 rounded-2xl p-5 mb-5 max-h-[50vh] overflow-y-auto">
-                <div className="flex items-center gap-2 mb-3">
-                  <ShieldCheck className="h-5 w-5 text-emerald-500 flex-shrink-0" />
-                  <span className="text-sm font-bold text-slate-800 dark:text-white">Republic Act 10173</span>
-                </div>
-                <div className="space-y-3 text-[13px] leading-relaxed text-slate-600 dark:text-white/70">
-                  <p>
-                    The <span className="text-slate-900 dark:text-white font-semibold">Digital Creatives Innovation Hub (DCIH)</span>,
-                    a DTI Shared Service Facility, collects your personal information for the following purposes:
-                  </p>
-                  <ul className="space-y-1.5 pl-4">
-                    <li className="flex items-start gap-2">
-                      <span className="text-emerald-500 mt-0.5">•</span>
-                      <span><span className="text-slate-900 dark:text-white/90 font-semibold">DTI SSF Monitoring</span> — Attendance tracking required by the Department of Trade and Industry</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-emerald-500 mt-0.5">•</span>
-                      <span><span className="text-slate-900 dark:text-white/90 font-semibold">PCIDA Reporting</span> — Creative industry data per Republic Act 11904</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-emerald-500 mt-0.5">•</span>
-                      <span><span className="text-slate-900 dark:text-white/90 font-semibold">Hub Services</span> — To provide you with coworking and creative services</span>
-                    </li>
-                  </ul>
-                  <p className="text-slate-400 dark:text-white/50 text-xs border-t border-violet-200 dark:border-white/10 pt-3 mt-3">
-                    Your data will <span className="text-slate-600 dark:text-white/70 font-medium">not</span> be shared with third parties for commercial purposes.
-                    You may request access, correction, or deletion of your data by contacting the Hub Secretariat.
-                  </p>
-                </div>
-              </div>
-
-              {/* Consent Toggle */}
-              <button
-                type="button"
-                onClick={() => setPrivacyConsent(!privacyConsent)}
-                className={`w-full flex items-center gap-3 p-4 rounded-2xl transition-all duration-200 ${
-                  privacyConsent
-                    ? 'bg-emerald-50 dark:bg-emerald-500/20 border-2 border-emerald-400'
-                    : 'bg-slate-50 dark:bg-white/5 border-2 border-slate-200 dark:border-white/10 hover:border-violet-300 dark:hover:border-white/20'
-                }`}
-              >
-                <div className={`h-6 w-6 rounded-lg flex items-center justify-center flex-shrink-0 transition-all ${
-                  privacyConsent ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-white/10'
-                }`}>
-                  {privacyConsent && <CheckCircle className="h-4 w-4" />}
-                </div>
-                <span className={`text-sm font-semibold text-left ${privacyConsent ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-white/60'}`}>
-                  I understand and consent to the collection and use of my data
-                </span>
-              </button>
-            </div>
-          )}
-
-          {/* ═══ STEP: TODAY'S EVENT ═══ */}
-          {step === 'event' && (
-            <div className="space-y-4">
-              <div className="bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-500/10 dark:to-orange-500/10 border-2 border-amber-300 dark:border-amber-400/30 rounded-2xl p-4">
-                <div className="flex items-center gap-2 mb-3">
-                  <PartyPopper className="h-5 w-5 text-amber-500" />
-                  <p className="text-sm font-semibold text-amber-700 dark:text-amber-200">Are you here for one of today's events?</p>
-                </div>
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectEvent(null)}
-                    className={`w-full text-left px-4 py-3 rounded-xl transition-all ${
-                      selectedEventId === null
-                        ? 'bg-amber-100 dark:bg-amber-500/20 border-2 border-amber-400 text-amber-800 dark:text-amber-200'
-                        : 'bg-white dark:bg-white/5 border-2 border-slate-200 dark:border-white/20 text-slate-600 dark:text-white/70 hover:border-amber-300 dark:hover:bg-white/10'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`h-5 w-5 rounded-full flex items-center justify-center flex-shrink-0 ${
-                        selectedEventId === null ? 'bg-amber-500' : 'bg-slate-200 dark:bg-white/10'
-                      }`}>
-                        {selectedEventId === null && <Check className="h-3 w-3 text-white" />}
-                      </div>
-                      <div>
-                        <p className="font-medium text-sm">No, just visiting / general purpose</p>
-                      </div>
-                    </div>
-                  </button>
-                  {todayEvents.map((event) => (
-                    <button
-                      key={event.id}
-                      type="button"
-                      onClick={() => handleSelectEvent(event.id)}
-                      className={`w-full text-left px-4 py-3 rounded-xl transition-all ${
-                        selectedEventId === event.id
-                          ? 'bg-amber-100 dark:bg-amber-500/20 border-2 border-amber-400 text-amber-800 dark:text-amber-200'
-                          : 'bg-white dark:bg-white/5 border-2 border-slate-200 dark:border-white/20 text-slate-600 dark:text-white/70 hover:border-amber-300 dark:hover:bg-white/10'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={`h-5 w-5 rounded-full flex items-center justify-center flex-shrink-0 ${
-                          selectedEventId === event.id ? 'bg-amber-500' : 'bg-slate-200 dark:bg-white/10'
-                        }`}>
-                          {selectedEventId === event.id && <Check className="h-3 w-3 text-white" />}
-                        </div>
-                        <div className="flex-1">
-                          <p className="font-medium text-sm">{event.title}</p>
-                          <p className="text-xs text-slate-400 dark:text-white/50">
-                            {format(new Date(event.start_time), 'h:mm a')} – {format(new Date(event.end_time), 'h:mm a')}
-                          </p>
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {selectedEventId && (
-                <p className="text-center text-xs text-slate-400 dark:text-white/40">
-                  Your purpose of visit will be set to "Event" — no need to pick from the other options later.
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* ═══ STEP: MOBILE ═══ */}
-          {step === 'mobile' && (
-            <div>
-              {/* Display with Input */}
-              <div className="bg-violet-50 dark:bg-white/5 border-2 border-violet-200 dark:border-white/10 rounded-2xl p-4 mb-4">
-                <div className="flex items-center justify-center gap-2 mb-2">
-                  <Phone className="h-4 w-4 text-violet-500" />
-                  <span className="text-xs text-slate-500 dark:text-white/40 font-semibold">PH Mobile</span>
-                </div>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={11}
-                  value={form.mobile}
-                  onChange={handleMobileInputChange}
-                  onKeyDown={handleMobileKeyDown}
-                  autoFocus
-                  placeholder="09XX XXX XXXX"
-                  className="w-full bg-transparent text-3xl sm:text-4xl font-mono font-extrabold text-slate-900 dark:text-white tracking-wider text-center focus:outline-none placeholder:text-slate-300 dark:placeholder:text-white/20"
-                />
-              </div>
-
-              {/* Number Pad */}
-              <div className="grid grid-cols-3 gap-2">
-                {['1','2','3','4','5','6','7','8','9','','0','⌫'].map((key, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => {
-                      if (key === '⌫') deleteDigit();
-                      else if (key) appendDigit(key);
-                    }}
-                    disabled={!key}
-                    className={`
-                      h-14 sm:h-16 rounded-2xl text-xl sm:text-2xl font-bold transition-all duration-200
-                      ${!key ? 'invisible' : key === '⌫'
-                        ? 'bg-red-100 dark:bg-red-500/20 text-red-500 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-500/30 active:scale-95'
-                        : 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-white hover:bg-violet-100 dark:hover:bg-white/20 active:scale-95 active:bg-violet-200 dark:active:bg-violet-500/30'}
-                    `}
-                  >
-                    {key}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ═══ STEP: IDENTIFY (Colorful "Is this you?" check) ═══ */}
-          {step === 'identify' && (
-            <div className="space-y-4">
-              <div className="bg-gradient-to-br from-violet-100 to-fuchsia-100 dark:from-violet-500/20 dark:to-purple-600/20 border-2 border-violet-300 dark:border-violet-400/30 rounded-3xl p-6 text-center relative overflow-hidden">
-                {/* Background decoration */}
-                <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-pink-300/40 to-violet-300/40 dark:from-pink-500/20 dark:to-violet-500/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-                <div className="absolute bottom-0 left-0 w-24 h-24 bg-gradient-to-br from-cyan-300/40 to-blue-300/40 dark:from-cyan-500/20 dark:to-blue-500/20 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2" />
-
-                <div className="relative">
-                  <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 mb-4 shadow-lg shadow-emerald-500/30">
-                    <UserCheck className="h-10 w-10 text-white" />
-                  </div>
-                  <p className="text-sm font-semibold text-violet-700 dark:text-violet-200 mb-3">We found this visitor:</p>
-
-                  {/* User info card */}
-                  <div className="bg-white dark:bg-white/10 backdrop-blur-sm rounded-2xl p-5 mb-5 border-2 border-violet-200 dark:border-white/20 shadow-md">
-                    {editingName ? (
-                      <input
-                        type="text"
-                        value={form.name}
-                        onChange={e => update({ name: e.target.value })}
-                        onBlur={() => setEditingName(false)}
-                        autoFocus
-                        className="w-full bg-slate-50 dark:bg-white/10 border-2 border-violet-300 dark:border-white/20 rounded-xl px-3 py-2 text-3xl font-bold text-slate-900 dark:text-white text-center mb-2 focus:outline-none focus:ring-2 focus:ring-violet-500"
-                      />
-                    ) : (
-                      <p
-                        className="text-3xl font-extrabold text-slate-900 dark:text-white mb-2 cursor-pointer hover:text-violet-600 dark:hover:text-violet-200 transition-colors inline-flex items-center gap-2"
-                        onClick={() => setEditingName(true)}
-                      >
-                        {form.name || foundUser?.full_name}
-                        <Pencil className="h-4 w-4 text-slate-300 dark:text-white/30 flex-shrink-0" />
-                      </p>
-                    )}
-                    <p className="text-lg text-violet-600 dark:text-violet-200 mb-3 font-semibold">{form.mobile}</p>
-                    <p className="text-[11px] text-slate-400 dark:text-white/30 -mt-2 mb-3">Tap your name to correct it</p>
-
-                    {/* Email — same weight as name/phone here, not deferred
-                        to a later screen, so there's no confusing dead end
-                        after they've already confirmed their identity. */}
-                    <div className="border-t border-slate-200 dark:border-white/10 pt-3">
-                      {editingEmail ? (
-                        <input
-                          type="email"
-                          value={form.email}
-                          onChange={e => update({ email: e.target.value })}
-                          onBlur={() => setEditingEmail(false)}
-                          autoFocus
-                          placeholder="juan@example.com"
-                          className="w-full bg-slate-50 dark:bg-white/10 border-2 border-violet-300 dark:border-white/20 rounded-xl px-3 py-2 text-lg font-semibold text-slate-900 dark:text-white text-center focus:outline-none focus:ring-2 focus:ring-violet-500"
-                        />
-                      ) : (
-                        <p
-                          className={`text-lg font-semibold cursor-pointer transition-colors inline-flex items-center gap-2 justify-center w-full ${
-                            emailOk ? 'text-violet-600 dark:text-violet-200 hover:text-violet-800 dark:hover:text-white' : 'text-red-500 dark:text-red-300'
-                          }`}
-                          onClick={() => setEditingEmail(true)}
-                        >
-                          {form.email || emailOnFileLabel || 'Add your email *'}
-                          <Pencil className="h-4 w-4 text-slate-300 dark:text-white/30 flex-shrink-0" />
-                        </p>
-                      )}
-                      {!emailOk && (
-                        <p className="text-[11px] text-red-500 dark:text-red-400 mt-1">Required to continue — tap to add</p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex gap-3 justify-center">
-                    <button
-                      type="button"
-                      onClick={handleYesThisIsMe}
-                      disabled={!emailOk}
-                      className="flex-1 max-w-[180px] px-6 py-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold rounded-2xl transition-all shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/50 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none disabled:hover:shadow-none"
-                    >
-                      <div className="flex items-center justify-center gap-2">
-                        <Check className="h-5 w-5" />
-                        Yes, this is me
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleNotMe}
-                      className="flex-1 max-w-[180px] px-6 py-4 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-bold rounded-2xl transition-all shadow-lg shadow-rose-500/30 hover:shadow-rose-500/50 active:scale-95"
-                    >
-                      <div className="flex items-center justify-center gap-2">
-                        <X className="h-5 w-5" />
-                        No, this isn't me
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ═══ STEP: PURPOSE OF VISIT (Colorful selection) ═══ */}
-          {step === 'purpose' && (
-            <div className="space-y-4">
-              {/* Your details (shown only now that identity is confirmed) */}
-              {foundUser && (
-                <div className="bg-white dark:bg-white/10 backdrop-blur-sm rounded-2xl p-5 border-2 border-violet-200 dark:border-white/20 shadow-sm">
-                  <p className="text-xs font-bold text-slate-400 dark:text-white/50 uppercase tracking-wider mb-3">
-                    Your Details <span className="normal-case font-normal text-slate-300 dark:text-white/30">— tap any field to edit</span>
-                  </p>
-                  <div className="space-y-3 text-left text-sm">
-                    <div className="flex items-start gap-2 text-slate-600 dark:text-white/70">
-                      <Building2 className="h-4 w-4 mt-1 text-violet-500 flex-shrink-0" />
-                      {editingSector ? (
-                        <div className="flex-1">
-                          {renderSingleSelectChips(SECTOR_OPTIONS, form.sector, (opt) => { update({ sector: opt }); setEditingSector(false); }, 'sm')}
-                        </div>
-                      ) : (
-                        <span className="flex-1 flex items-center gap-1.5 cursor-pointer hover:text-violet-600 dark:hover:text-white" onClick={() => setEditingSector(true)}>
-                          {form.sector || foundUser?.sector || 'Add sector'}
-                          <Pencil className="h-3 w-3 text-slate-300 dark:text-white/30 flex-shrink-0" />
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-white/70">
-                      <Building className="h-4 w-4 text-violet-500" />
-                      {editingOrganization ? (
-                        <input
-                          type="text"
-                          value={form.organization}
-                          onChange={e => update({ organization: e.target.value })}
-                          onBlur={() => setEditingOrganization(false)}
-                          autoFocus
-                          className="flex-1 bg-slate-50 dark:bg-white/10 border-2 border-violet-300 dark:border-white/20 rounded-lg px-2 py-1 text-slate-800 dark:text-white text-sm focus:ring-2 focus:ring-violet-500"
-                        />
-                      ) : (
-                        <span className="flex-1 flex items-center gap-1.5 cursor-pointer hover:text-violet-600 dark:hover:text-white" onClick={() => setEditingOrganization(true)}>
-                          {form.organization || foundUser?.organization || 'Add office/agency/business'}
-                          <Pencil className="h-3 w-3 text-slate-300 dark:text-white/30 flex-shrink-0" />
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-white/70">
-                      <BadgeCheck className="h-4 w-4 text-violet-500" />
-                      {editingDesignation ? (
-                        <input
-                          type="text"
-                          value={form.designation}
-                          onChange={e => update({ designation: e.target.value })}
-                          onBlur={() => setEditingDesignation(false)}
-                          autoFocus
-                          className="flex-1 bg-slate-50 dark:bg-white/10 border-2 border-violet-300 dark:border-white/20 rounded-lg px-2 py-1 text-slate-800 dark:text-white text-sm focus:ring-2 focus:ring-violet-500"
-                        />
-                      ) : (
-                        <span className="flex-1 flex items-center gap-1.5 cursor-pointer hover:text-violet-600 dark:hover:text-white" onClick={() => setEditingDesignation(true)}>
-                          {form.designation || foundUser?.designation || 'Add designation'}
-                          <Pencil className="h-3 w-3 text-slate-300 dark:text-white/30 flex-shrink-0" />
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-white/70">
-                      <Mail className="h-4 w-4 text-violet-500" />
-                      {editingEmail ? (
-                        <input
-                          type="email"
-                          value={form.email}
-                          onChange={e => update({ email: e.target.value })}
-                          onBlur={() => setEditingEmail(false)}
-                          autoFocus
-                          className="flex-1 bg-slate-50 dark:bg-white/10 border-2 border-violet-300 dark:border-white/20 rounded-lg px-2 py-1 text-slate-800 dark:text-white text-sm focus:ring-2 focus:ring-violet-500"
-                        />
-                      ) : (
-                        <span
-                          className={`flex-1 flex items-center gap-1.5 cursor-pointer hover:text-violet-600 dark:hover:text-white ${!emailOk ? 'text-red-500 dark:text-red-300' : ''}`}
-                          onClick={() => setEditingEmail(true)}
-                        >
-                          {form.email || emailOnFileLabel || 'Add email *'}
-                          <Pencil className="h-3 w-3 text-slate-300 dark:text-white/30 flex-shrink-0" />
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-start gap-2 text-slate-600 dark:text-white/70">
-                      <User className="h-4 w-4 mt-1 text-violet-500 flex-shrink-0" />
-                      {editingGender ? (
-                        <div className="flex-1">
-                          {renderSingleSelectChips(GENDER_OPTIONS, form.gender, (opt) => { update({ gender: opt }); setEditingGender(false); }, 'sm')}
-                        </div>
-                      ) : (
-                        <span className="flex-1 flex items-center gap-1.5 cursor-pointer hover:text-violet-600 dark:hover:text-white" onClick={() => setEditingGender(true)}>
-                          {form.gender || (foundUser?.has_gender ? 'On file' : 'Add gender')}
-                          <Pencil className="h-3 w-3 text-slate-300 dark:text-white/30 flex-shrink-0" />
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 text-slate-600 dark:text-white/70">
-                      <CalendarClock className="h-4 w-4 text-violet-500" />
-                      {editingAge ? (
-                        <div className="flex-1">
-                          <input
-                            type="number"
-                            value={form.age}
-                            onChange={e => update({ age: e.target.value })}
-                            onBlur={() => setEditingAge(false)}
-                            placeholder="Age"
-                            min="1"
-                            max="120"
-                            autoFocus
-                            className="w-full bg-slate-50 dark:bg-white/10 border-2 border-violet-300 dark:border-white/20 rounded-lg px-2 py-1 text-slate-800 dark:text-white text-sm focus:ring-2 focus:ring-violet-500"
-                          />
-                          {!isValidAge(form.age) && (
-                            <p className="text-[11px] text-red-500 dark:text-red-400 mt-1">Enter a real age between 1 and 120</p>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="flex-1 flex items-center gap-1.5 cursor-pointer hover:text-violet-600 dark:hover:text-white" onClick={() => setEditingAge(true)}>
-                          {form.age ? `${form.age} years old` : (foundUser?.has_age ? 'On file' : 'Add age')}
-                          <Pencil className="h-3 w-3 text-slate-300 dark:text-white/30 flex-shrink-0" />
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-start gap-2 text-slate-600 dark:text-white/70">
-                      <Palette className="h-4 w-4 mt-0.5 text-violet-500 flex-shrink-0" />
-                      {editingCreativeDomains ? (
-                        <div className="flex-1 flex flex-wrap gap-1.5">
-                          {PCIDA_DOMAINS.map((domain, index) => {
-                            const isSelected = form.creative_domains.includes(domain);
-                            const tintClass = CHIP_TINTS[index % CHIP_TINTS.length];
-                            return (
-                              <button
-                                key={domain}
-                                type="button"
-                                onClick={() => update({
-                                  creative_domains: isSelected
-                                    ? form.creative_domains.filter(d => d !== domain)
-                                    : [...form.creative_domains, domain]
-                                })}
-                                className={`px-2 py-1 rounded-lg text-[11px] border-2 transition-all ${
-                                  isSelected
-                                    ? 'bg-violet-500 border-violet-500 text-white'
-                                    : tintClass
-                                }`}
-                              >
-                                {domain}
-                              </button>
-                            );
-                          })}
-                          <button
-                            type="button"
-                            onClick={() => setEditingCreativeDomains(false)}
-                            className="px-2 py-1 rounded-lg text-[11px] bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-2 border-emerald-300 dark:border-emerald-400/40"
-                          >
-                            Done
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="flex-1 flex items-center gap-1.5 cursor-pointer hover:text-violet-600 dark:hover:text-white" onClick={() => setEditingCreativeDomains(true)}>
-                          {form.creative_domains.length > 0
-                            ? form.creative_domains.join(', ')
-                            : (foundUser?.creative_domains?.length ? foundUser.creative_domains.join(', ') : 'Add creative domain')}
-                          <Pencil className="h-3 w-3 text-slate-300 dark:text-white/30 flex-shrink-0" />
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {selectedEventId ? (
-                <div className="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-500/10 dark:to-teal-500/10 border-2 border-emerald-300 dark:border-emerald-400/30 rounded-2xl p-4 text-center">
-                  <PartyPopper className="h-6 w-6 text-emerald-500 mx-auto mb-2" />
-                  <p className="text-sm text-slate-700 dark:text-white/80">
-                    Purpose of visit: <span className="font-semibold text-slate-900 dark:text-white">Event</span>
-                  </p>
-                  <p className="text-xs text-slate-400 dark:text-white/50 mt-1">
-                    You're checking in for {todayEvents.find(e => e.id === selectedEventId)?.title}
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {PURPOSE_OF_VISIT_OPTIONS.map((purpose, index) => {
-                      const isSelected = form.purpose_of_visit.includes(purpose);
-                      const colorClass = CHIP_GRADIENTS[index % CHIP_GRADIENTS.length];
-                      const tintClass = CHIP_TINTS[index % CHIP_TINTS.length];
-
-                      return (
-                        <button
-                          key={purpose}
-                          type="button"
-                          onClick={() => {
-                            const newSelection = isSelected
-                              ? form.purpose_of_visit.filter(p => p !== purpose)
-                              : [...form.purpose_of_visit, purpose];
-                            update({ purpose_of_visit: newSelection });
-                          }}
-                          className={`
-                            relative px-4 py-4 rounded-2xl text-left transition-all duration-200 border-2
-                            ${isSelected
-                              ? `bg-gradient-to-r ${colorClass} text-white shadow-lg scale-[1.02] border-transparent`
-                              : tintClass
-                            }
-                          `}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className={`h-6 w-6 rounded-lg flex items-center justify-center flex-shrink-0 transition-all ${
-                              isSelected ? 'bg-white/20' : 'bg-black/5 dark:bg-white/10'
-                            }`}>
-                              {isSelected && <Check className="h-4 w-4 text-white" />}
-                            </div>
-                            <span className="font-semibold text-sm break-words">{purpose}</span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {form.purpose_of_visit.length === 0 && (
-                    <p className="text-center text-sm text-red-500 dark:text-red-400 mt-2">Please select at least one purpose</p>
-                  )}
-
-                  {form.purpose_of_visit.includes('Other') && (
-                    <div className="mt-3">
-                      <input
-                        type="text"
-                        value={form.purpose_other_detail}
-                        onChange={e => update({ purpose_other_detail: e.target.value })}
-                        placeholder="Please tell us what brings you in today"
-                        className="w-full rounded-xl border-2 border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 px-4 py-3 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all placeholder:text-slate-400 dark:placeholder:text-white/40"
-                      />
-                      {!form.purpose_other_detail.trim() && (
-                        <p className="text-center text-sm text-red-500 dark:text-red-400 mt-2">Please tell us what "Other" means</p>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
-
-              {!emailOk && (
-                <p className="text-center text-sm text-red-500 dark:text-red-400 mt-2">
-                  {effectiveEmail ? 'Please tap the email above and enter a valid address' : 'Please tap the email above and add one — we need it to keep in touch'}
-                </p>
-              )}
-              {!isValidAge(form.age) && (
-                <p className="text-center text-sm text-red-500 dark:text-red-400 mt-2">
-                  Please tap the age above and enter a real age (1–120)
-                </p>
-              )}
-
-              <button
-                type="button"
-                onClick={handleCheckIn}
-                disabled={form.purpose_of_visit.length === 0 || (form.purpose_of_visit.includes('Other') && !form.purpose_other_detail.trim()) || !emailOk || !isValidAge(form.age) || submitting}
-                className="w-full mt-4 px-6 py-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold rounded-2xl transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg"
-              >
-                {submitting ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    Checking in...
-                  </span>
-                ) : (
-                  'Check In'
-                )}
-              </button>
-            </div>
-          )}
-
-          {/* ═══ STEP: NEW USER ═══ */}
-          {step === 'newUser' && (
-            <div className="space-y-6">
-              <div className="bg-violet-50 dark:bg-white/5 border-2 border-violet-200 dark:border-white/10 rounded-2xl p-6 text-center">
-                <Sparkles className="h-12 w-12 text-violet-500 mx-auto mb-3" />
-                <p className="text-lg text-slate-700 dark:text-white/80 font-semibold">New here? Welcome!</p>
-                <p className="text-sm text-slate-400 dark:text-white/50">Please enter your name to complete registration</p>
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-500 dark:text-white/60 uppercase tracking-wider mb-1.5 block">Full Name *</label>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={e => update({ name: e.target.value })}
-                  placeholder="Juan Dela Cruz"
-                  autoFocus
-                  className="w-full bg-slate-50 dark:bg-white/10 border-2 border-slate-200 dark:border-white/20 rounded-2xl px-4 py-3.5 text-slate-900 dark:text-white placeholder:text-slate-300 dark:placeholder:text-white/30 text-sm focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-500 dark:text-white/60 uppercase tracking-wider mb-1.5 block">Email *</label>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={e => update({ email: e.target.value })}
-                  placeholder="juan@example.com"
-                  className="w-full bg-slate-50 dark:bg-white/10 border-2 border-slate-200 dark:border-white/20 rounded-2xl px-4 py-3.5 text-slate-900 dark:text-white placeholder:text-slate-300 dark:placeholder:text-white/30 text-sm focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
-                />
-                {form.email.trim() && !isValidEmail(form.email) && (
-                  <p className="text-xs text-red-500 dark:text-red-400 mt-1.5">Please enter a valid email address</p>
-                )}
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-500 dark:text-white/60 uppercase tracking-wider mb-1.5 block">Gender</label>
-                {renderSingleSelectChips(GENDER_OPTIONS, form.gender, (opt) => update({ gender: opt }), 'lg')}
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-500 dark:text-white/60 uppercase tracking-wider mb-1.5 block">Age</label>
-                <input
-                  type="number"
-                  value={form.age}
-                  onChange={e => update({ age: e.target.value })}
-                  placeholder="25"
-                  min="1"
-                  max="120"
-                  className="w-full bg-slate-50 dark:bg-white/10 border-2 border-slate-200 dark:border-white/20 rounded-2xl px-4 py-3.5 text-slate-900 dark:text-white placeholder:text-slate-300 dark:placeholder:text-white/30 text-sm focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-all"
-                />
-                {form.age.trim() && !isValidAge(form.age) && (
-                  <p className="text-xs text-red-500 dark:text-red-400 mt-1.5">Please enter a real age between 1 and 120</p>
-                )}
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-500 dark:text-white/60 uppercase tracking-wider mb-1.5 block">Sector *</label>
-                {renderSingleSelectChips(SECTOR_OPTIONS, form.sector, (opt) => update({ sector: opt }), 'lg')}
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-500 dark:text-white/60 uppercase tracking-wider mb-1.5 block">Creative Domains *</label>
-                <p className="text-xs text-slate-400 dark:text-white/40 mb-2">Select all that apply (PCIDA RA 11904)</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {PCIDA_DOMAINS.map((domain, index) => {
-                    const isSelected = form.creative_domains.includes(domain);
-                    const colorClass = CHIP_GRADIENTS[index % CHIP_GRADIENTS.length];
-                    const tintClass = CHIP_TINTS[index % CHIP_TINTS.length];
-                    return (
-                      <button
-                        key={domain}
-                        type="button"
-                        onClick={() => {
-                          update({
-                            creative_domains: isSelected
-                              ? form.creative_domains.filter(d => d !== domain)
-                              : [...form.creative_domains, domain]
-                          });
-                        }}
-                        className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-left transition-all border-2 ${
-                          isSelected
-                            ? `bg-gradient-to-r ${colorClass} border-transparent text-white shadow-md`
-                            : tintClass
-                        }`}
-                      >
-                        <div className={`h-4 w-4 rounded flex items-center justify-center flex-shrink-0 ${
-                          isSelected ? 'bg-white/20' : 'bg-black/5 dark:bg-white/10'
-                        }`}>
-                          {isSelected && <Check className="h-3 w-3 text-white" />}
-                        </div>
-                        <span className="break-words">{domain}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-500 dark:text-white/60 uppercase tracking-wider mb-1.5 block">Purpose of Visit *</label>
-                {selectedEventId ? (
-                  <div className="bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-500/10 dark:to-teal-500/10 border-2 border-emerald-300 dark:border-emerald-400/30 rounded-2xl p-4 text-center">
-                    <PartyPopper className="h-6 w-6 text-emerald-500 mx-auto mb-2" />
-                    <p className="text-sm text-slate-700 dark:text-white/80">
-                      Purpose of visit: <span className="font-semibold text-slate-900 dark:text-white">Event</span>
-                    </p>
-                    <p className="text-xs text-slate-400 dark:text-white/50 mt-1">
-                      You're checking in for {todayEvents.find(e => e.id === selectedEventId)?.title}
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <p className="text-xs text-slate-400 dark:text-white/40 mb-2">Select all that apply</p>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {PURPOSE_OF_VISIT_OPTIONS.map((purpose, index) => {
-                        const isSelected = form.purpose_of_visit.includes(purpose);
-                        const colorClass = CHIP_GRADIENTS[index % CHIP_GRADIENTS.length];
-                        const tintClass = CHIP_TINTS[index % CHIP_TINTS.length];
-
-                        return (
-                          <button
-                            key={purpose}
-                            type="button"
-                            onClick={() => {
-                              const newSelection = isSelected
-                                ? form.purpose_of_visit.filter(p => p !== purpose)
-                                : [...form.purpose_of_visit, purpose];
-                              update({ purpose_of_visit: newSelection });
-                            }}
-                            className={`
-                              relative px-4 py-3 rounded-2xl text-left transition-all duration-200 border-2
-                              ${isSelected
-                                ? `bg-gradient-to-r ${colorClass} text-white shadow-lg scale-[1.02] border-transparent`
-                                : tintClass
-                              }
-                            `}
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className={`h-5 w-5 rounded-lg flex items-center justify-center flex-shrink-0 transition-all ${
-                                isSelected ? 'bg-white/20' : 'bg-black/5 dark:bg-white/10'
-                              }`}>
-                                {isSelected && <Check className="h-3 w-3 text-white" />}
-                              </div>
-                              <span className="font-semibold text-xs break-words">{purpose}</span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {form.purpose_of_visit.length === 0 && (
-                      <p className="text-xs text-red-500 dark:text-red-400 mt-2">Please select at least one purpose</p>
-                    )}
-
-                    {form.purpose_of_visit.includes('Other') && (
-                      <div className="mt-3">
-                        <input
-                          type="text"
-                          value={form.purpose_other_detail}
-                          onChange={e => update({ purpose_other_detail: e.target.value })}
-                          placeholder="Please tell us what brings you in today"
-                          className="w-full rounded-xl border-2 border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 px-4 py-3 text-sm dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition-all placeholder:text-slate-400 dark:placeholder:text-white/40"
-                        />
-                        {!form.purpose_other_detail.trim() && (
-                          <p className="text-xs text-red-500 dark:text-red-400 mt-2">Please tell us what "Other" means</p>
-                        )}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-
-              <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={handleCheckIn}
-                  disabled={!form.name.trim() || !isValidEmail(form.email) || !isValidAge(form.age) || !form.sector.trim() || form.creative_domains.length === 0 || form.purpose_of_visit.length === 0 || (form.purpose_of_visit.includes('Other') && !form.purpose_other_detail.trim()) || submitting}
-                  className="w-full flex items-center justify-center gap-2 px-8 py-4 rounded-2xl text-lg font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 shadow-lg shadow-emerald-500/30 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-95"
-                >
-                  {submitting ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                  ) : (
-                    <CheckCircle className="h-5 w-5" />
-                  )}
-                  {submitting ? 'Checking in...' : 'Check In'}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={goBack}
-                  className="w-full flex items-center justify-center gap-2 px-8 py-3 rounded-2xl text-sm font-semibold text-slate-400 dark:text-white/60 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all"
-                >
-                  Change Number
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ═══ STEP: SUCCESS ═══ */}
-          {step === 'success' && (
-            <div className="text-center py-8">
-              <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 mb-6 animate-pulse">
-                <CheckCircle className="h-12 w-12 text-white" />
-              </div>
-              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">
-                {foundUser ? 'Welcome back!' : 'Welcome to the Hub!'}
-              </h2>
-              <p className="text-4xl mb-4">
-                {foundUser ? '👋' : '🎉'}
-              </p>
-              <p className="text-slate-500 dark:text-white/70 text-sm">
-                {foundUser
-                  ? 'Great to see you again! You\'re all checked in.'
-                  : 'You\'re all checked in! Enjoy your first visit.'}
-              </p>
-            </div>
-          )}
-
-          {/* ── Navigation ── */}
-          <div className="flex items-center justify-between mt-6 pt-4 border-t border-slate-200 dark:border-white/10">
-            {step === 'privacy' ? (
-              <div />
-            ) : (
-              <button
-                type="button"
-                onClick={goBack}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-400 dark:text-white/60 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all"
-              >
-                <ArrowLeft className="h-4 w-4" /> Back
-              </button>
-            )}
-
-            {(step === 'privacy' || step === 'event') ? (
-              <button
-                type="button"
-                onClick={goNext}
-                disabled={step === 'privacy' && !privacyConsent}
-                className="flex items-center gap-2 px-8 py-3 rounded-2xl text-sm font-bold text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 shadow-lg shadow-violet-500/30 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 active:scale-95"
-              >
-                Continue <ArrowRight className="h-4 w-4" />
-              </button>
-            ) : (
-              <div />
-            )}
-          </div>
+      <div className="kiosk k-bg relative min-h-screen overflow-hidden flex items-center justify-center p-4">
+        {/* Floating creative emoji */}
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+          {FLOATERS.map((e, i) => (
+            <span
+              key={i}
+              className="k-float absolute text-4xl sm:text-5xl opacity-25"
+              style={{
+                left: `${(i * 37 + 7) % 92}%`,
+                top: `${(i * 53 + 11) % 88}%`,
+                animationDelay: `${i * -1.7}s`,
+                animationDuration: `${9 + (i % 5) * 2}s`,
+              }}
+            >
+              {e}
+            </span>
+          ))}
         </div>
 
-        {/* Branding footer */}
-        <p className="text-center text-white/70 text-[10px] mt-4 font-medium">
-          Digital Creatives Innovation Hub — DTI Region 10
-        </p>
+        <div className="relative w-full max-w-lg">
+          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur rounded-[2.25rem] shadow-2xl shadow-black/30 border-4 border-white/60 dark:border-white/10 p-6 sm:p-8">
+            {/* Top bar: back + progress */}
+            {showProgress && (
+              <div className="mb-6">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={goBack}
+                    aria-label="Back"
+                    className="h-10 w-10 flex-shrink-0 rounded-full flex items-center justify-center text-slate-400 dark:text-white/50 hover:text-violet-600 dark:hover:text-white hover:bg-violet-50 dark:hover:bg-white/10 active:scale-90 transition-all"
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </button>
+                  <div className="relative flex-1 h-3 rounded-full bg-slate-100 dark:bg-white/10">
+                    <div
+                      className="k-stripes absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 transition-all duration-500 ease-out"
+                      style={{ width: `${Math.max(6, progress * 100)}%` }}
+                    />
+                    <span
+                      className="k-rocket absolute -top-3 text-xl transition-all duration-500 ease-out"
+                      style={{ left: `calc(${Math.max(6, progress * 100)}% - 14px)` }}
+                      aria-hidden="true"
+                    >
+                      🚀
+                    </span>
+                  </div>
+                  <span className="text-xs font-bold text-slate-400 dark:text-white/40 tabular-nums w-10 text-right">
+                    {Math.max(1, idx + 1)}/{path.length}
+                  </span>
+                </div>
+                {cheer && (
+                  <p key={cheer} className="k-pop mt-2 text-center text-xs font-bold text-fuchsia-500 dark:text-fuchsia-300">{cheer}</p>
+                )}
+              </div>
+            )}
+
+            <div key={step} className={direction === 'fwd' ? 'k-in-fwd' : 'k-in-back'}>
+              {renderStep()}
+            </div>
+          </div>
+
+          <p className="text-center text-white/80 text-[11px] mt-4 font-semibold tracking-wide">
+            Digital Creatives Innovation Hub · DTI Region 10
+          </p>
+        </div>
+
+        {/* "Still there?" before the walk-away reset */}
+        {idleLeft !== null && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-slate-950/60 backdrop-blur-sm">
+            <div className="k-pop w-full max-w-sm rounded-[2rem] bg-white dark:bg-slate-900 p-8 text-center shadow-2xl">
+              <div className="k-bob text-6xl mb-3" aria-hidden="true">👀</div>
+              <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">Still there?</h2>
+              <p className="mt-1 text-slate-500 dark:text-white/60">Starting over in <b className="text-fuchsia-600 dark:text-fuchsia-300 tabular-nums">{idleLeft}</b>…</p>
+              <button
+                type="button"
+                onClick={() => { lastActivity.current = Date.now(); setIdleLeft(null); }}
+                className="w-full mt-6 py-4 rounded-2xl text-lg font-extrabold text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 shadow-lg active:scale-95 transition-all"
+              >
+                I'm here! 🙋
+              </button>
+            </div>
+          </div>
+        )}
       </div>
-    </div>
     </>
   );
 }
+
+// Kiosk-only animations. Everything switches off for people who ask their
+// device for reduced motion.
+const KIOSK_CSS = `
+.kiosk .k-bg, .k-bg {
+  background: linear-gradient(120deg, #c026d3, #7c3aed, #4f46e5, #db2777, #7c3aed);
+  background-size: 300% 300%;
+  animation: k-bg 18s ease infinite;
+}
+@keyframes k-bg { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+
+.k-in-fwd { animation: k-in-fwd .38s cubic-bezier(.2,.9,.3,1.2) both; }
+.k-in-back { animation: k-in-back .38s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes k-in-fwd { from { opacity: 0; transform: translateX(48px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes k-in-back { from { opacity: 0; transform: translateX(-48px) scale(.97); } to { opacity: 1; transform: none; } }
+
+.k-pop { animation: k-pop .45s cubic-bezier(.2,.9,.3,1.4) both; }
+@keyframes k-pop { 0% { opacity: 0; transform: scale(.8); } 70% { transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }
+
+.k-bob { animation: k-bob 2.4s ease-in-out infinite; }
+@keyframes k-bob { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-8px) rotate(-4deg); } }
+
+.k-wave { animation: k-wave 1.8s ease-in-out infinite; transform-origin: 70% 70%; }
+@keyframes k-wave { 0%,60%,100% { transform: rotate(0); } 10%,30% { transform: rotate(16deg); } 20%,40% { transform: rotate(-10deg); } }
+
+.k-tada { animation: k-tada 1s ease both; }
+@keyframes k-tada { 0% { transform: scale(.6) rotate(-8deg); opacity: 0; } 40% { transform: scale(1.15) rotate(6deg); opacity: 1; } 60% { transform: scale(.95) rotate(-3deg); } 100% { transform: scale(1) rotate(0); } }
+
+.k-shake { animation: k-shake .45s ease both; }
+@keyframes k-shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
+
+.k-float { animation: k-float 11s ease-in-out infinite; }
+@keyframes k-float { 0%,100% { transform: translate(0,0) rotate(0); } 33% { transform: translate(18px,-26px) rotate(10deg); } 66% { transform: translate(-14px,14px) rotate(-8deg); } }
+
+.k-rocket { animation: k-rocket 1.2s ease-in-out infinite; }
+@keyframes k-rocket { 0%,100% { transform: translateY(0) rotate(45deg); } 50% { transform: translateY(-3px) rotate(45deg); } }
+
+.k-stripes { background-image: linear-gradient(90deg,#8b5cf6,#d946ef,#ec4899), repeating-linear-gradient(45deg, rgba(255,255,255,.25) 0 8px, transparent 8px 16px); background-blend-mode: overlay; background-size: 100% 100%, 32px 32px; animation: k-stripes 1s linear infinite; }
+@keyframes k-stripes { to { background-position: 0 0, 32px 0; } }
+
+.k-awning { background: repeating-linear-gradient(90deg, #ec4899 0 28px, #fff 28px 56px); }
+.k-blink { animation: k-blink 1.6s steps(1) infinite; }
+@keyframes k-blink { 0%,70% { opacity: 1; } 71%,85% { opacity: .35; } 86%,100% { opacity: 1; } }
+
+.k-shine { overflow: hidden; }
+.k-shine::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%); transform: translateX(-100%); animation: k-shine 3.2s ease-in-out infinite; }
+@keyframes k-shine { 0%,55% { transform: translateX(-100%); } 85%,100% { transform: translateX(100%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .kiosk *, .kiosk { animation: none !important; transition: none !important; }
+}
+`;
