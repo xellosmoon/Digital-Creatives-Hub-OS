@@ -1,6 +1,8 @@
-import { Calendar as CalendarIcon, Star, Users, AlertTriangle, Wrench } from 'lucide-react';
+import { Calendar as CalendarIcon, Star, AlertTriangle, Wrench } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import PublicCalendar from '../components/calendar/PublicCalendar';
+import BestTimeToVisit from '../components/calendar/BestTimeToVisit';
+import LivePulse from '../components/hub/LivePulse';
 
 export default function Calendar(): JSX.Element {
   return (
@@ -10,12 +12,15 @@ export default function Calendar(): JSX.Element {
         <meta name="description" content="View hub availability, upcoming events, and workshops at Digital Creatives Hub Iligan. Book seats and check event schedules." />
       </Helmet>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8">
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div>
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Hub Availability & Events</h1>
         <p className="mt-2 text-gray-600 dark:text-gray-300">
           See real-time seat occupancy, upcoming events, and workshops.
           Click a date to book a seat or click an event for details.
         </p>
+        </div>
+        <LivePulse />
       </div>
 
       <PublicCalendar />
@@ -68,6 +73,8 @@ export default function Calendar(): JSX.Element {
           <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> Featured
         </div>
       </div>
+
+      <BestTimeToVisit />
 
       <div className="mt-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
         <h3 className="text-sm font-medium text-blue-900 dark:text-blue-200 mb-2">How it works</h3>

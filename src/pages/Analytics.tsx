@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
-import { TrendingUp, Calendar, DollarSign, Clock, Download, Trash, Users, Building2, Briefcase, Package, ArrowLeft, BarChart3, AlertTriangle, UserCheck, Footprints } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { TrendingUp, Calendar, DollarSign, Clock, Download, Trash, Users, Building2, Briefcase, Package, ArrowLeft, BarChart3, AlertTriangle, UserCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
+import { format } from 'date-fns';
 import { supabase } from '../lib/supabase';
 import { fetchEventReport, downloadEventReportCsv } from '../lib/eventReport';
 import { getErrorMessage } from '../lib/getErrorMessage';
@@ -12,6 +12,9 @@ import { calculatePackagePrice } from '../lib/hubPricingEngine';
 import type { PricingTier } from '../types/gadgets';
 import type { RentalPackage } from '../types/hub';
 import toast from 'react-hot-toast';
+import PeriodPicker from '../components/analytics/PeriodPicker';
+import VisitorInsights from '../components/analytics/VisitorInsights';
+import { makePeriod, type AnalyticsPeriod } from '../lib/analyticsPeriod';
 
 interface Booking {
   id: string;
@@ -146,15 +149,10 @@ interface AnalyticsData {
 
 export default function Analytics(): JSX.Element {
   const [loading, setLoading] = useState(true);
-  // A trailing 3-month window was silently dropping real data once the hub
-  // had been running for longer than that (verified against live data: it
-  // was excluding over a third of all bookings). There's no date picker in
-  // this dashboard to work around it, so default to a year — comfortably
-  // covers the hub's history today with headroom before this recurs.
-  const [dateRange] = useState({
-    start: startOfMonth(subMonths(new Date(), 11)),
-    end: endOfMonth(new Date())
-  });
+  // One period drives the whole page: the picker at the top, every
+  // section below and every export. Defaults to this month.
+  const [period, setPeriod] = useState<AnalyticsPeriod>(() => makePeriod('month'));
+  const dateRange = useMemo(() => ({ start: period.start, end: period.end }), [period]);
   const [analytics, setAnalytics] = useState<AnalyticsData>({
     totalBookings: 0,
     totalRevenue: 0,
@@ -701,9 +699,7 @@ export default function Analytics(): JSX.Element {
 
   const kpiTiles: { label: string; value: string | number; icon: typeof Calendar; badge: string }[] = [
     { label: 'Total Bookings', value: analytics.totalBookings, icon: Calendar, badge: 'bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400' },
-    { label: 'Total Check-ins', value: analytics.totalCheckins, icon: Users, badge: 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400' },
     { label: 'Active Now', value: analytics.activeCheckins, icon: UserCheck, badge: 'bg-teal-100 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400' },
-    { label: 'Walk-ins', value: analytics.walkInCheckins, icon: Footprints, badge: 'bg-lime-100 text-lime-600 dark:bg-lime-900/30 dark:text-lime-400' },
     { label: 'Avg. Duration', value: `${analytics.averageBookingDuration.toFixed(1)}h`, icon: Clock, badge: 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' },
     { label: 'Total Events', value: analytics.totalEvents, icon: Calendar, badge: 'bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400' },
     {
@@ -776,7 +772,7 @@ export default function Analytics(): JSX.Element {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Analytics Dashboard</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Space, event, and gadget performance at a glance</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Visitors, MSMEs, spaces, events and gadgets</p>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -816,6 +812,18 @@ export default function Analytics(): JSX.Element {
             <Trash className="h-3.5 w-3.5 mr-1.5" />
             Clear Data
           </button>
+        </div>
+      </div>
+
+      <PeriodPicker period={period} onChange={setPeriod} />
+
+      <VisitorInsights period={period} onPickMonth={(m) => setPeriod(makePeriod('month', m))} />
+
+      <div className="flex items-center gap-3 mb-5">
+        <span className="text-3xl" aria-hidden="true">🧰</span>
+        <div>
+          <h2 className="text-lg font-extrabold text-gray-900 dark:text-white">Spaces, gadgets and events</h2>
+          <p className="text-xs text-gray-500 dark:text-gray-400">{period.label} · bookings by request date, gadgets by borrow date</p>
         </div>
       </div>
 

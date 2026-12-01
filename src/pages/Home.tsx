@@ -11,6 +11,8 @@ import { supabase } from '../lib/supabase';
 import type { HubZone } from '../types/hub';
 import EventCards from '../components/home/EventCards';
 import HubGalleryMarquee from '../components/home/HubGalleryMarquee';
+import HubPulseStats from '../components/home/HubPulseStats';
+import LivePulse from '../components/hub/LivePulse';
 import Reveal from '../components/shared/Reveal';
 import AnimatedNumber from '../components/shared/AnimatedNumber';
 
@@ -221,6 +223,10 @@ export default function Home(): JSX.Element {
               Your 24/7 innovation, collaboration, and co-working space designed to fuel imagination, spark ideas, and build community.
             </p>
 
+            <div className="mt-8 flex justify-center">
+              <LivePulse size="lg" />
+            </div>
+
             {/* Three-Track Action Layout */}
             <div className="mt-12 grid grid-cols-1 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
               {/* Track 1: Immediate Attendance (Primary) */}
@@ -307,8 +313,10 @@ export default function Home(): JSX.Element {
       {/* Gallery Marquee Section */}
       <HubGalleryMarquee />
 
-      {/* Stats Section */}
-      {statsLoaded && (
+      {/* This month at the Hub + community growth (falls back to the
+          all-time stats until migration 077 is in place) */}
+      <HubPulseStats
+        fallback={statsLoaded ? (
       <div className="relative py-16 bg-white dark:bg-slate-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
@@ -354,7 +362,8 @@ export default function Home(): JSX.Element {
           </div>
         </div>
       </div>
-      )}
+        ) : null}
+      />
 
       {/* Features Section */}
       <div className="py-20 bg-gradient-to-br from-[#0C2340]/[0.03] via-white to-[#F59E0B]/[0.05] dark:from-[#0C2340] dark:via-slate-900 dark:to-[#0C2340]/40">

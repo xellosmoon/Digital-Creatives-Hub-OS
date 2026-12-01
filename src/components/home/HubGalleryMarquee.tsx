@@ -11,6 +11,9 @@ interface GalleryImage {
   badge: string;
 }
 
+const CARD_WIDTH_PX = 312;
+const MARQUEE_PX_PER_SECOND = 30;
+
 export default function HubGalleryMarquee(): JSX.Element {
   const [images, setImages] = useState<GalleryImage[]>([]);
   const [selectedImage, setSelectedImage] = useState<GalleryImage | null>(null);
@@ -128,6 +131,15 @@ export default function HubGalleryMarquee(): JSX.Element {
   const row1Images = [...images, ...images];
   const row2Images = [...images.slice().reverse(), ...images.slice().reverse()];
 
+  // Fixed speed, not fixed duration: one loop travels the width of every
+  // photo, so a flat 30s loop got faster with each photo uploaded. Card is
+  // w-72 + mx-3 = 312px; at 30px/s a 40-photo row takes ~7 minutes a loop.
+  const loopSeconds = Math.max(40, Math.round((images.length * CARD_WIDTH_PX) / MARQUEE_PX_PER_SECOND));
+  const rowStyle = (): React.CSSProperties => ({
+    animationDuration: `${loopSeconds}s`,
+    ...(isRunning ? {} : { animationPlayState: 'paused' }),
+  });
+
   return (
     <section ref={sectionRef} className="py-12 md:py-16 bg-gradient-to-br from-slate-50 via-white to-amber-50 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/20 relative overflow-hidden">
       {/* Section Header */}
@@ -157,7 +169,7 @@ export default function HubGalleryMarquee(): JSX.Element {
         <div className="flex overflow-hidden mb-6">
           <div
             className="flex animate-marquee-reverse hover:[animation-play-state:paused]"
-            style={isRunning ? undefined : { animationPlayState: 'paused' }}
+            style={rowStyle()}
           >
             {row1Images.map((image, index) => (
               <ImageCard
@@ -173,7 +185,7 @@ export default function HubGalleryMarquee(): JSX.Element {
         <div className="flex overflow-hidden">
           <div
             className="flex animate-marquee hover:[animation-play-state:paused]"
-            style={isRunning ? undefined : { animationPlayState: 'paused' }}
+            style={rowStyle()}
           >
             {row2Images.map((image, index) => (
               <ImageCard
