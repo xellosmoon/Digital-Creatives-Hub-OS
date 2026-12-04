@@ -72,6 +72,15 @@ const IDLE_WARN_MS = 45_000;
 const IDLE_GRACE_S = 15;
 const DONE_RESET_S = 7;
 
+// A dropped connection comes back from supabase-js as an error with no
+// database code ("TypeError: Load failed" on iPhones, "Failed to fetch" on
+// Chrome). Real database errors always carry one (e.g. 23505).
+const isNetworkError = (err: { code?: string; message?: string } | null): boolean =>
+  !!err && (!err.code || /load failed|failed to fetch|network/i.test(err.message ?? ''));
+const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const RETRY_DELAYS_MS = [800, 2000, 4000];
+const NETWORK_MSG = "📶 Your connection dropped. Check your Wi-Fi or data and tap again — your answers are kept.";
+
 const isValidEmail = (v: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? '';
 const newVisitId = (): string =>
@@ -215,7 +224,19 @@ export default function CheckIn(): JSX.Element {
     }
   }, []);
 
-  useEffect(() => { fetchTodayEvents(); }, [fetchTodayEvents]);
+  // Also reload when the phone reconnects or comes back to this tab — if the
+  // first load was lost to a dropped connection, the event step would
+  // otherwise be skipped and they couldn't pick today's event.
+  useEffect(() => {
+    fetchTodayEvents();
+    const onBack = (): void => { if (document.visibilityState === 'visible') fetchTodayEvents(); };
+    window.addEventListener('online', onBack);
+    document.addEventListener('visibilitychange', onBack);
+    return () => {
+      window.removeEventListener('online', onBack);
+      document.removeEventListener('visibilitychange', onBack);
+    };
+  }, [fetchTodayEvents]);
 
   // ── Navigation ────────────────────────────────────────────────
   const goTo = (next: Step, replace = false): void => {
@@ -255,8 +276,11 @@ export default function CheckIn(): JSX.Element {
     if (submitting) return;
     setSubmitting(true);
     const owns = f.ownsBusiness === true;
-    try {
-      const { error: err } = await supabase.from('hub_attendance').insert({
+    // The row's id is this visit's id, so retrying after a dropped
+    // connection can never save the same check-in twice: if the first try
+    // actually landed, the retry hits a duplicate key (23505) = done.
+    const row = {
+        id: visitId.current,
         mobile_number: f.mobile,
         full_name: returning ? returning.full_name : f.name.trim(),
         sector: returning ? returning.sector || null : owns ? MSME_SECTOR : f.sector || null,
@@ -279,11 +303,24 @@ export default function CheckIn(): JSX.Element {
         privacy_consented: true,
         consent_timestamp: new Date().toISOString(),
         is_walk_in: !returning,
-      });
+    };
+    try {
+      let err: { code?: string; message?: string } | null = null;
+      for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+        if (attempt > 0) await wait(RETRY_DELAYS_MS[attempt - 1]);
+        ({ error: err } = await supabase.from('hub_attendance').insert(row));
+        if (!err || err.code === '23505') { err = null; break; }
+        if (!isNetworkError(err)) break;
+      }
       if (err) throw err;
       goTo('done');
     } catch (err) {
-      toast.error(getErrorMessage(err, 'Check-in failed — please try again'));
+      toast.error(
+        isNetworkError(err as { code?: string; message?: string })
+          ? NETWORK_MSG
+          : getErrorMessage(err, 'Check-in failed — please try again'),
+        { duration: 6000 },
+      );
     } finally {
       setSubmitting(false);
     }
@@ -306,7 +343,13 @@ export default function CheckIn(): JSX.Element {
   const lookUp = async (mobile: string): Promise<void> => {
     setLookingUp(true);
     try {
-      const { data } = await supabase.rpc('find_returning_user', { p_mobile: mobile });
+      let { data, error: err } = await supabase.rpc('find_returning_user', { p_mobile: mobile });
+      // A dropped connection would otherwise treat a regular as brand new.
+      for (const delay of RETRY_DELAYS_MS.slice(0, 2)) {
+        if (!isNetworkError(err)) break;
+        await wait(delay);
+        ({ data, error: err } = await supabase.rpc('find_returning_user', { p_mobile: mobile }));
+      }
       const u = Array.isArray(data) && data.length > 0 ? data[0] : null;
       if (u) {
         setReturning({

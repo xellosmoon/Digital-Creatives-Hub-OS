@@ -108,7 +108,11 @@ export default function HubPulseStats({ fallback }: { fallback?: JSX.Element | n
 }
 
 // ── "Our community is growing" ──────────────────────────────────────
-function GrowthCard({ rows }: { rows: MonthStat[] }): JSX.Element {
+function GrowthCard({ rows: allRows }: { rows: MonthStat[] }): JSX.Element {
+  // Start the curve at the first month anyone checked in, not with a flat
+  // run of empty months from before the Hub opened (keep at least two points).
+  const firstActive = allRows.findIndex((r) => r.total_creatives > 0);
+  const rows = firstActive > 0 ? allRows.slice(Math.min(firstActive, allRows.length - 2)) : allRows;
   const ref = useRef<HTMLDivElement>(null);
   const [drawn, setDrawn] = useState(false);
   const total = rows[rows.length - 1].total_creatives;
