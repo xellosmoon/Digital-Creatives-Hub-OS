@@ -29,6 +29,16 @@ export const PROPOSAL_ADMIN_REASONS: string[] = [
   OTHER_REASON,
 ];
 
+export const GADGET_ADMIN_REASONS: string[] = [
+  'No unit is free for that time',
+  'Unit is under maintenance',
+  'Details were incomplete or unclear',
+  "We couldn't reach you to confirm",
+  'Not picked up',
+  'Duplicate request',
+  OTHER_REASON,
+];
+
 export const GUEST_CANCEL_REASONS: string[] = [
   'My plans changed',
   'Booked by mistake',
@@ -41,7 +51,7 @@ export interface DecisionReason {
   note: string;
 }
 
-export type StatusChangedBy = 'guest' | 'admin';
+export type StatusChangedBy = 'guest' | 'admin' | 'system';
 
 /** Fields a booking/proposal row carries once it's been closed out. */
 export interface StatusDecision {

@@ -4,6 +4,7 @@ import { format, addDays } from 'date-fns';
 import type { EventFormPrefill } from './EventFormModal';
 import DecisionReasonDialog from './DecisionReasonDialog';
 import { PROPOSAL_ADMIN_REASONS, describeDecision, type DecisionReason } from '../../lib/decisionReasons';
+import { ACCESS_META, accessOf } from '../../lib/gatherings';
 
 export interface EventProposalDate {
   date?: string;
@@ -30,6 +31,12 @@ export interface EventProposalData {
   status_reason?: string | null;
   status_note?: string | null;
   status_changed_by?: 'guest' | 'admin' | null;
+  /** Migration 080 */
+  access?: 'open' | 'exclusive' | 'team' | null;
+  gathering_type?: string | null;
+  needs_screen?: boolean | null;
+  gear_notes?: string | null;
+  space_id?: string | null;
 }
 
 interface EventProposalCardProps {
@@ -49,7 +56,7 @@ interface EventProposalCardProps {
   onReopen: () => void;
 }
 
-// Shared between EventManagement.tsx (the full bulk-review page, with
+// Shared between AdminBookingsEvents.tsx (the full bulk-review page, with
 // filters/export) and AdminDashboard.tsx's Events tab (the daily quick
 // pass) — same card, same actions, so the two surfaces can't drift apart.
 export default function EventProposalCard({ proposal, onApprove, onReject, onStartReview, onReopen }: EventProposalCardProps): JSX.Element {
@@ -80,7 +87,17 @@ export default function EventProposalCard({ proposal, onApprove, onReject, onSta
           )}
           <p className="text-sm text-gray-600 mb-3 line-clamp-2 dark:text-gray-400">{proposal.description}</p>
           <div className="flex flex-wrap gap-2 mb-3">
-            {proposal.creative_domains.map((domain) => (
+            <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-xs font-bold ${ACCESS_META[accessOf(proposal)].chip}`}>
+              {ACCESS_META[accessOf(proposal)].emoji} {ACCESS_META[accessOf(proposal)].label}
+              {proposal.gathering_type && accessOf(proposal) !== 'team' ? ` · ${proposal.gathering_type}` : ''}
+            </span>
+            {proposal.needs_screen && (
+              <span className="inline-flex items-center px-2 py-1 rounded-full bg-violet-100 text-violet-700 text-xs font-bold dark:bg-violet-900/30 dark:text-violet-300">🖥️ Needs the big screen</span>
+            )}
+            {proposal.gear_notes && (
+              <span className="inline-flex items-center px-2 py-1 rounded-full bg-sky-100 text-sky-700 text-xs font-medium dark:bg-sky-900/30 dark:text-sky-300">🎒 {proposal.gear_notes}</span>
+            )}
+            {(proposal.creative_domains ?? []).map((domain) => (
               <span key={domain} className="inline-flex items-center px-2 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-medium dark:bg-amber-900/30 dark:text-amber-300">
                 {domain}
               </span>
@@ -216,7 +233,7 @@ export default function EventProposalCard({ proposal, onApprove, onReject, onSta
 }
 
 /** Builds the EventFormModal prefill from a proposal — the one place this
- *  mapping lives (shared by EventManagement.tsx and AdminDashboard.tsx's
+ *  mapping lives (shared by AdminBookingsEvents.tsx and AdminDashboard.tsx's
  *  Events tab), so "Approve & Publish" can't drift apart between them. */
 export function prefillFromProposal(proposal: EventProposalData): EventFormPrefill {
   const eventDates = Array.isArray(proposal.event_dates) && proposal.event_dates.length > 0
@@ -233,6 +250,9 @@ export function prefillFromProposal(proposal: EventProposalData): EventFormPrefi
     contact_email: proposal.organizer_email,
     contact_phone: proposal.organizer_phone,
     expected_guests: proposal.expected_guests || 0,
+    access: proposal.access ?? 'open',
+    gathering_type: proposal.gathering_type ?? null,
+    venue_id: proposal.space_id ?? null,
     eventDates: eventDates.length > 0
       ? eventDates
       : [{ date: format(addDays(new Date(), 7), 'yyyy-MM-dd'), start_time: '14:00', end_time: '17:00' }],

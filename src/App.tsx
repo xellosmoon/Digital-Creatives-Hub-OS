@@ -1,4 +1,4 @@
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { Session } from '@supabase/supabase-js';
@@ -12,21 +12,21 @@ const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
-const AdminBookings = lazy(() => import('./pages/AdminBookings'));
+const AdminBookingsEvents = lazy(() => import('./pages/AdminBookingsEvents'));
 const Bookings = lazy(() => import('./pages/Bookings'));
 const Calendar = lazy(() => import('./pages/Calendar'));
 const BookingLookup = lazy(() => import('./pages/BookingLookup'));
 const SpaceManagement = lazy(() => import('./pages/SpaceManagement'));
 const Analytics = lazy(() => import('./pages/Analytics'));
 const Settings = lazy(() => import('./pages/Settings'));
-const EventManagement = lazy(() => import('./pages/EventManagement'));
 const EventReport = lazy(() => import('./pages/EventReport'));
 const TestDashboard = lazy(() => import('./pages/TestDashboard'));
 const Gadgets = lazy(() => import('./pages/Gadgets'));
 const AdminGadgets = lazy(() => import('./pages/AdminGadgets'));
 const MyBorrows = lazy(() => import('./pages/MyBorrows'));
 const SeatManagement = lazy(() => import('./pages/SeatManagement'));
-const ProposeEvent = lazy(() => import('./pages/ProposeEvent'));
+const BookStart = lazy(() => import('./pages/BookStart'));
+const BookGathering = lazy(() => import('./pages/BookGathering'));
 const CheckIn = lazy(() => import('./pages/CheckIn'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const AboutUs = lazy(() => import('./pages/AboutUs'));
@@ -76,11 +76,15 @@ function App(): JSX.Element {
             <Route path="/login" element={<Layout session={session}><Login /></Layout>} />
             <Route path="/register" element={<Layout session={session}><Register /></Layout>} />
             <Route path="/forgot-password" element={<Layout session={session}><ForgotPassword /></Layout>} />
+            <Route path="/book" element={<Layout session={session}><BookStart /></Layout>} />
+            <Route path="/book/seat" element={<Layout session={session}><Bookings /></Layout>} />
+            <Route path="/book/gathering" element={<Layout session={session}><BookGathering /></Layout>} />
+            {/* Old links (posters, bookmarks, Messenger) keep working. */}
             <Route path="/bookings" element={<Layout session={session}><Bookings /></Layout>} />
             <Route path="/calendar" element={<Layout session={session}><Calendar /></Layout>} />
             <Route path="/booking-lookup" element={<Layout session={session}><BookingLookup /></Layout>} />
             <Route path="/gadgets" element={<Layout session={session}><Gadgets /></Layout>} />
-            <Route path="/propose-event" element={<Layout session={session}><ProposeEvent /></Layout>} />
+            <Route path="/propose-event" element={<Navigate to="/book/gathering" replace />} />
             <Route path="/about" element={<Layout session={session}><AboutUs /></Layout>} />
 
             {/* Protected Routes */}
@@ -149,7 +153,7 @@ function App(): JSX.Element {
               element={
                 <Layout session={session}>
                   <ProtectedRoute session={session} requireAdmin>
-                    <EventManagement />
+                    <AdminBookingsEvents defaultTab="events" />
                   </ProtectedRoute>
                 </Layout>
               }
@@ -219,7 +223,7 @@ function App(): JSX.Element {
               element={
                 <Layout session={session}>
                   <ProtectedRoute session={session} requireAdmin>
-                    <AdminBookings />
+                    <AdminBookingsEvents />
                   </ProtectedRoute>
                 </Layout>
               }

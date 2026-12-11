@@ -106,7 +106,7 @@ export default function AdminDashboard(): JSX.Element {
     }
   };
 
-  // Same "open the real event form pre-filled" flow as EventManagement.tsx —
+  // Same "open the real event form pre-filled" flow as AdminBookingsEvents.tsx —
   // approving isn't a status flip, it creates a real calendar event.
   const onProposalPublished = async (eventId: string): Promise<void> => {
     if (!promotingProposal) return;
@@ -599,7 +599,7 @@ export default function AdminDashboard(): JSX.Element {
           </div>
           <span className="text-sm font-bold text-gray-700 dark:text-gray-300">Bookings</span>
         </Link>
-        <Link to="/admin/spaces" className="flex flex-col items-center justify-center p-6 bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm hover:shadow-md hover:border-primary-200 dark:hover:border-primary-700 transition-all group">
+        <Link to="/admin/bookings?tab=spaces" className="flex flex-col items-center justify-center p-6 bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm hover:shadow-md hover:border-primary-200 dark:hover:border-primary-700 transition-all group">
           <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-xl group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors mb-3">
             <Building2 className="h-6 w-6 text-blue-600 dark:text-blue-400" />
           </div>

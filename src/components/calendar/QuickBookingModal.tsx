@@ -65,7 +65,7 @@ export default function QuickBookingModal({ date, onClose }: QuickBookingModalPr
     }
 
     // Navigate to the booking page with preselected data
-    navigate('/bookings', {
+    navigate('/book/seat?who=solo', {
       state: {
         preselectedDate: date,
         preselectedPackage: selectedPackage,

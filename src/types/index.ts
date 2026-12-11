@@ -109,6 +109,11 @@ export interface CalendarEvent {
   updated_at: string;
   facebook_post_url?: string | null;
   event_dates?: { date: string; start_time: string; end_time: string }[] | null;
+  /** Migration 080. open = anyone can join, exclusive = by invitation,
+   *  team = an org working together at the Hub (shown, nothing to join). */
+  access?: 'open' | 'exclusive' | 'team' | null;
+  gathering_type?: string | null;
+  venue_id?: string | null;
   /** Joined from spaces table */
   space?: {
     id: string;

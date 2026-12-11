@@ -79,7 +79,7 @@ export default function DayTimelineModal({
 
   const handlePropose = (): void => {
     onClose();
-    navigate('/propose-event');
+    navigate('/book/gathering');
   };
 
   return (

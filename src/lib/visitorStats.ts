@@ -23,6 +23,8 @@ export interface VisitRow {
   status: string | null;
   sector: string | null;
   organization: string | null;
+  /** 'Owner' or 'Employee' for MSME check-ins. */
+  designation?: string | null;
   gender: string | null;
   age: number | null;
   creative_domains: unknown;
@@ -40,6 +42,8 @@ export interface EventLite {
 export interface Count { label: string; count: number }
 
 export const MSME_SECTOR = 'MSME/Entrepreneur';
+/** Kiosk designation for people who work for (not own) an MSME. */
+export const MSME_STAFF = 'Employee';
 export const AGE_BRACKETS = ['Under 18', '18–24', '25–34', '35–44', '45–59', '60+', 'Not stated'] as const;
 const GENDER_ORDER = ['Male', 'Female', 'Non-binary', 'Prefer not to say', 'Not stated'];
 
@@ -101,7 +105,12 @@ export interface PeriodStats {
   unique: number;
   newVisitors: number;
   returning: number;
+  /** Different MSME businesses served (owners and staff of one business count once). */
   msme: number;
+  /** Different people who came from an MSME, split into owners and staff. */
+  msmePeople: number;
+  msmeOwners: number;
+  msmeStaff: number;
   eventAttendees: number;
   /** Average hours between entry and check-out, for visits that checked out. */
   avgStayHours: number | null;
@@ -140,7 +149,12 @@ export function periodStats(all: VisitRow[], first: Map<string, number>, start: 
     if (f !== undefined && f >= s && f <= e) newVisitors++;
   }
 
-  const msmeKeys = new Set(rows.filter((r) => r.sector === MSME_SECTOR).map(visitorKey));
+  // MSMEs are counted by business: an owner and two staff from one bakery
+  // are 1 MSME served. A row with no business name counts as its own.
+  const msmeRows = rows.filter((r) => r.sector === MSME_SECTOR);
+  const msmeKeys = new Set(msmeRows.map(visitorKey));
+  const msmeBusinesses = new Set(msmeRows.map((r) => r.organization?.trim().toLowerCase() || `who:${visitorKey(r)}`));
+  const msmeStaffKeys = new Set(msmeRows.filter((r) => r.designation === MSME_STAFF).map(visitorKey));
 
   // Businesses: grouped case-insensitively, shown with the most-used spelling.
   const biz = new Map<string, { names: Map<string, number>; visits: number; people: Set<string> }>();
@@ -182,7 +196,10 @@ export function periodStats(all: VisitRow[], first: Map<string, number>, start: 
     unique: people.size,
     newVisitors,
     returning: people.size - newVisitors,
-    msme: msmeKeys.size,
+    msme: msmeBusinesses.size,
+    msmePeople: msmeKeys.size,
+    msmeOwners: msmeKeys.size - msmeStaffKeys.size,
+    msmeStaff: msmeStaffKeys.size,
     eventAttendees: rows.filter((r) => r.event_id).length,
     avgStayHours: stays.length ? stays.reduce((a, b) => a + b, 0) / stays.length : null,
     repeatRate: people.size ? [...visitsPer.values()].filter((v) => v >= 2).length / people.size : null,

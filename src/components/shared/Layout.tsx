@@ -97,7 +97,10 @@ export default function Layout({ children, session }: LayoutProps): JSX.Element 
     }
   };
 
-  const isActive = (path: string): boolean => location.pathname === path;
+  const isActive = (path: string): boolean =>
+    path === '/book'
+      ? ['/book', '/book/seat', '/bookings'].includes(location.pathname)
+      : location.pathname === path;
 
   const navLinkClass = (path: string): string =>
     `relative text-xs uppercase tracking-wider text-slate-600 dark:text-slate-400 font-bold px-3 py-1.5 rounded-full transition-all duration-300 ease-out block overflow-hidden ${isActive(path)
@@ -141,14 +144,14 @@ export default function Layout({ children, session }: LayoutProps): JSX.Element 
                 <Link to="/" className={navLinkClass('/')}>
                   Home
                 </Link>
-                <Link to="/bookings" className={navLinkClass('/bookings')}>
+                <Link to="/book" className={navLinkClass('/book')}>
                   Book
                 </Link>
                 <Link to="/calendar" className={navLinkClass('/calendar')}>
                   Calendar
                 </Link>
-                <Link to="/propose-event" className={`${navLinkClass('/propose-event')} whitespace-nowrap`}>
-                  Propose Event
+                <Link to="/book/gathering" className={`${navLinkClass('/book/gathering')} whitespace-nowrap`}>
+                  Host a Gathering
                 </Link>
                 <Link to="/gadgets" className={navLinkClass('/gadgets')}>
                   Gadgets
@@ -346,17 +349,17 @@ export default function Layout({ children, session }: LayoutProps): JSX.Element 
                 <Home className="w-4 h-4 mr-3" />
                 Home
               </Link>
-              <Link to="/bookings" className={mobileNavLinkClass('/bookings')}>
+              <Link to="/book" className={mobileNavLinkClass('/book')}>
                 <Calendar className="w-4 h-4 mr-3" />
-                Book Seat
+                Book
               </Link>
               <Link to="/calendar" className={mobileNavLinkClass('/calendar')}>
                 <Calendar className="w-4 h-4 mr-3" />
                 Calendar
               </Link>
-              <Link to="/propose-event" className={mobileNavLinkClass('/propose-event')}>
+              <Link to="/book/gathering" className={mobileNavLinkClass('/book/gathering')}>
                 <PartyPopper className="w-4 h-4 mr-3" />
-                Propose Event
+                Host a Gathering
               </Link>
               <Link to="/gadgets" className={mobileNavLinkClass('/gadgets')}>
                 <Package className="w-4 h-4 mr-3" />

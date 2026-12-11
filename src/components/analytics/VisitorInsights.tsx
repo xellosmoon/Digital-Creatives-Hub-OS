@@ -44,7 +44,7 @@ const METRICS: { key: MetricKey; label: string; color: string }[] = [
 ];
 
 const ATTENDANCE_COLS =
-  'id, mobile_number, full_name, check_in_time, created_at, check_out_time, confirmed_at, status, sector, organization, gender, age, creative_domains, creative_domain, event_id';
+  'id, mobile_number, full_name, check_in_time, created_at, check_out_time, confirmed_at, status, sector, organization, designation, gender, age, creative_domains, creative_domain, event_id';
 
 interface Props {
   period: AnalyticsPeriod;
@@ -184,7 +184,10 @@ export default function VisitorInsights({ period, onPickMonth }: Props): JSX.Ele
     add('Summary', 'Unique visitors', stats.unique);
     add('Summary', 'New visitors', stats.newVisitors, stats.unique);
     add('Summary', 'Returning visitors', stats.returning, stats.unique);
-    add('Summary', 'MSMEs served', stats.msme, stats.unique);
+    add('Summary', 'MSMEs served (businesses)', stats.msme);
+    add('Summary', 'Visitors from MSMEs', stats.msmePeople, stats.unique);
+    add('Summary', 'MSME owners', stats.msmeOwners, stats.msmePeople);
+    add('Summary', 'MSME employees / staff', stats.msmeStaff, stats.msmePeople);
     add('Summary', 'Event attendees (check-ins)', stats.eventAttendees, stats.checkIns);
     add('Summary', 'Average stay (hours)', stats.avgStayHours == null ? 'n/a' : Math.round(stats.avgStayHours * 10) / 10);
     stats.sectors.forEach((c) => add('Sector (visitors)', c.label, c.count, stats.unique));
@@ -380,7 +383,11 @@ export default function VisitorInsights({ period, onPickMonth }: Props): JSX.Ele
                 <div>
                   <p className="text-4xl font-black bg-gradient-to-r from-amber-500 to-orange-600 bg-clip-text text-transparent tabular-nums">{stats.msme}</p>
                   <p className="text-sm font-semibold text-gray-600 dark:text-gray-300">
-                    MSMEs served · {stats.unique ? Math.round((stats.msme / stats.unique) * 100) : 0}% of visitors
+                    MSMEs served
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {stats.msmePeople} {stats.msmePeople === 1 ? 'person' : 'people'} from them ({stats.unique ? Math.round((stats.msmePeople / stats.unique) * 100) : 0}% of visitors)
+                    {stats.msmePeople > 0 && <> · {stats.msmeOwners} owner{stats.msmeOwners === 1 ? '' : 's'}, {stats.msmeStaff} staff</>}
                   </p>
                 </div>
               </div>

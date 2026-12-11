@@ -17,6 +17,7 @@ import { supabase } from '../../lib/supabase';
 import { useEvents } from '../../lib/useEvents';
 import { useNextFeaturedEvent } from '../../lib/useNextFeaturedEvent';
 import { normalizeEventCategory, getEventCategoryLabel, getEventCategoryStyle } from '../../lib/eventCategories';
+import { ACCESS_META, accessOf } from '../../lib/gatherings';
 import type { CalendarEvent } from '../../types';
 import type { DailyOccupancy, HubCapacityConfig } from '../../types/hub';
 import QuickBookingModal from './QuickBookingModal';
@@ -26,7 +27,7 @@ import DayTimelineModal from './DayTimelineModal';
 import BrandedLoader from '../shared/BrandedLoader';
 
 // ── Categories for UI filters ──────────────────────────────────────
-const EVENT_CATEGORIES = ['All', 'Coworking', 'Workshops', 'Tech & Dev', 'Community'];
+const EVENT_CATEGORIES = ['All', 'Coworking', 'Workshops', 'Tech & Dev', 'Community', 'Team sessions'];
 
 // ── Row shape returned by the get_public_calendar_bookings RPC — no
 //    guest name/email/phone, just what's needed for occupancy/category
@@ -483,8 +484,15 @@ export default function PublicCalendar(): JSX.Element {
                         {dayEvents.slice(0, 3).map(ev => {
                           const category = normalizeEventCategory(ev.category);
                           const categoryLabel = getEventCategoryLabel(category);
-                          const style = getEventCategoryStyle(category);
-                          const isVisible = activeFilter === 'All' || activeFilter === categoryLabel;
+                          const access = accessOf(ev);
+                          const isTeam = access === 'team';
+                          // Team sessions get their own look so a busy Hub
+                          // reads at a glance: "people are here working".
+                          const style = isTeam
+                            ? { chip: 'bg-gradient-to-r from-sky-50 to-indigo-50 border-sky-200 dark:from-sky-500/15 dark:to-indigo-500/15 dark:border-sky-400/30', text: 'text-sky-800 dark:text-sky-200' }
+                            : getEventCategoryStyle(category);
+                          const isVisible = activeFilter === 'All'
+                            || (activeFilter === 'Team sessions' ? isTeam : !isTeam && activeFilter === categoryLabel);
                           const visibilityClass = isVisible ? 'opacity-100 scale-100' : 'opacity-20 scale-95 pointer-events-none';
 
                           return (
@@ -495,9 +503,11 @@ export default function PublicCalendar(): JSX.Element {
                                 handleEventClick(ev);
                               }}
                               className={`flex items-center gap-1.5 px-2 py-1 rounded-full border min-w-0 max-w-full ${style.chip} hover:scale-105 hover:shadow-sm transition-all duration-300 ease-out cursor-pointer ${visibilityClass}`}
-                              title={ev.title}
+                              title={`${ev.title}${access !== 'open' ? ` · ${ACCESS_META[access].label}` : ''}`}
                             >
-                              {category === 'workshops' ? (
+                              {isTeam ? (
+                                <span className="text-sm leading-none flex-shrink-0" aria-hidden="true">🧑‍💻</span>
+                              ) : category === 'workshops' ? (
                                 <BookOpen className={`w-4 h-4 flex-shrink-0 ${style.text}`} style={{ display: 'block' }} />
                               ) : ev.is_featured ? (
                                 <Sparkles className={`w-4 h-4 flex-shrink-0 ${style.text}`} style={{ display: 'block' }} />
@@ -507,6 +517,9 @@ export default function PublicCalendar(): JSX.Element {
                               <span className={`text-xs font-medium ${style.text} truncate min-w-0`}>
                                 {ev.title}
                               </span>
+                              {access === 'exclusive' && (
+                                <span className="flex-shrink-0 text-[11px] leading-none" title="Exclusive · by invitation" aria-label="Exclusive">💌</span>
+                              )}
                             </div>
                           );
                         })}

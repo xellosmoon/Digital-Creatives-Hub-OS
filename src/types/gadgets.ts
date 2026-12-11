@@ -96,6 +96,11 @@ export interface Borrowing {
   return_condition: ReturnCondition | null;
   return_remarks: string | null;
   received_by: string | null;
+  /** Why it was cancelled, and by whom (migration 078). */
+  status_reason?: string | null;
+  status_note?: string | null;
+  status_changed_by?: 'guest' | 'admin' | 'system' | null;
+  booking_id?: string | null;
   created_at: string;
   updated_at: string;
   /** Joined */
@@ -114,6 +119,19 @@ export interface AssetAvailability {
   borrowedItems: number;
   maintenanceItems: number;
   brokenItems: number;
+  /** Live, from get_gadget_availability (078). Absent until it loads. */
+  freeNow?: number;
+  lateUnits?: number;
+  nextFreeAt?: string | null;
+}
+
+/** One row of get_gadget_availability(). */
+export interface GadgetAvailabilityRow {
+  asset_id: string;
+  usable_units: number;
+  free_now: number;
+  late_units: number;
+  next_free_at: string | null;
 }
 
 export interface PriceEstimate {

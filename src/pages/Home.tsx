@@ -250,7 +250,7 @@ export default function Home(): JSX.Element {
               <div className="flex flex-col items-center text-center">
                 <p className="text-sm font-semibold text-gray-500 mb-3 uppercase tracking-wider dark:text-gray-400">Advanced Booking</p>
                 <Link
-                  to="/bookings"
+                  to="/book"
                   className="group relative inline-flex items-center justify-center w-full px-8 py-6 text-lg font-bold text-white bg-gradient-to-r from-[#0C2340] to-blue-900 rounded-2xl overflow-hidden shadow-xl shadow-blue-900/50 transition-all duration-300 hover:scale-105 hover:shadow-2xl hover:shadow-blue-900/60"
                 >
                   <span className="relative z-10 flex items-center">
@@ -259,24 +259,24 @@ export default function Home(): JSX.Element {
                   </span>
                   <div className="absolute inset-0 bg-gradient-to-r from-blue-900 to-[#0C2340] opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                 </Link>
-                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">Individual or group bookings</p>
+                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">Solo, with friends, or as a team</p>
               </div>
 
               {/* Track 3: Host an Event (New) */}
               <div className="flex flex-col items-center text-center">
                 <p className="text-sm font-semibold text-gray-500 mb-3 uppercase tracking-wider dark:text-gray-400">Event Hosting</p>
                 <Link
-                  to="/propose-event"
+                  to="/book/gathering"
                   className="group relative inline-flex items-center justify-center w-full px-8 py-6 text-lg font-bold text-white bg-gradient-to-r from-amber-500 to-orange-600 rounded-2xl overflow-hidden shadow-2xl shadow-orange-200/50 transition-all duration-300 hover:scale-105 hover:shadow-orange-300/60"
                 >
                   <span className="relative z-10 flex items-center">
                     <PartyPopper className="mr-2 w-6 h-6" />
-                    Host an Event with Us
+                    Host a Gathering
                     <ArrowRight className="ml-2 w-5 h-5 transition-transform group-hover:translate-x-1" />
                   </span>
                   <div className="absolute inset-0 bg-gradient-to-r from-orange-600 to-amber-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                 </Link>
-                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">Bring workshops & meetups</p>
+                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">Meetings, workshops, launches. Open or exclusive</p>
               </div>
             </div>
           </div>

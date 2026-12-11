@@ -1,70 +1,57 @@
-import { useState, useEffect, useCallback } from 'react';
-import {
-  Package, Wrench, Clock,
-  UserPlus, RefreshCw, CheckCircle, Activity, FileText,
-  Plus, Pencil, Trash2, Settings2, Layers, ArrowLeft, Download, Trash,
-} from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { isCountedLoan, isOverdueLoan } from '../lib/borrowHours';
-import toast from 'react-hot-toast';
+import { ArrowLeft, RefreshCw, Zap, Store, Inbox, Boxes, History } from 'lucide-react';
+import { isToday } from 'date-fns';
 import { supabase } from '../lib/supabase';
-import { formatPeso } from '../lib/pricingEngine';
 import { fetchAllRows } from '../lib/fetchAllRows';
-import { exportBorrowingsCsv } from '../lib/borrowingExport';
-import { describePeriod, type ExportPeriod } from '../lib/exportPeriod';
-import ExportPeriodDialog from '../components/admin/ExportPeriodDialog';
-import AdminItemStatusTable from '../components/gadgets/AdminItemStatusTable';
-import AdminBorrowingTable from '../components/gadgets/AdminBorrowingTable';
-import BorrowingLogsTable from '../components/gadgets/BorrowingLogsTable';
-import ManualBorrowModal from '../components/gadgets/ManualBorrowModal';
+import { isBlockingLate, unitStateNow } from '../lib/gadgetStatus';
+import DeskLendModal from '../components/gadgets/DeskLendModal';
+import DeskPanel from '../components/gadgets/DeskPanel';
+import RequestsPanel from '../components/gadgets/RequestsPanel';
+import GearPanel from '../components/gadgets/GearPanel';
+import HistoryPanel from '../components/gadgets/HistoryPanel';
 import AssetFormModal from '../components/gadgets/AssetFormModal';
-import ItemManagementPanel from '../components/gadgets/ItemManagementPanel';
-import { CATEGORY_LABELS } from '../types/gadgets';
-import type { Borrowing, Item, Asset, PricingTier } from '../types/gadgets';
+import type { LoanRow } from '../components/gadgets/LoanModals';
+import type { Item, Asset, PricingTier } from '../types/gadgets';
 
-type TabKey = 'assets' | 'items' | 'queue' | 'active' | 'logs' | 'maintenance';
+type TabKey = 'desk' | 'requests' | 'gear' | 'history';
+type Row = LoanRow & { booking?: { booking_reference: string } | null };
+
+const LIVE = new Set(['pending', 'approved', 'active']);
 
 export default function AdminGadgets(): JSX.Element {
-  const [borrowings, setBorrowings] = useState<Borrowing[]>([]);
+  const [borrowings, setBorrowings] = useState<Row[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [pricing, setPricing] = useState<PricingTier[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<TabKey>('assets');
-  const [showManualBorrow, setShowManualBorrow] = useState(false);
-  const [showAssetForm, setShowAssetForm] = useState(false);
-  const [editingAsset, setEditingAsset] = useState<Asset | null>(null);
-  const [managingUnitsAsset, setManagingUnitsAsset] = useState<Asset | null>(null);
-  const [confirmDeleteAssetId, setConfirmDeleteAssetId] = useState<string | null>(null);
-  const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [deleteStartDate, setDeleteStartDate] = useState('');
-  const [deleteEndDate, setDeleteEndDate] = useState('');
-  const [deleting, setDeleting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [tab, setTab] = useState<TabKey>('desk');
+  const [lending, setLending] = useState(false);
+  const [assetForm, setAssetForm] = useState<{ asset: Asset | null } | null>(null);
+  const [, tick] = useState(0);
 
   const fetchData = useCallback(async () => {
-    setLoading(true);
+    setRefreshing(true);
     try {
-      const [borrowingRows, iRes, aRes, pRes] = await Promise.all([
+      const [rows, iRes, aRes, pRes] = await Promise.all([
         // Paged: a single request is silently cut off at 1000 rows.
-        fetchAllRows<Borrowing>((from, to) =>
+        fetchAllRows<Row>((from, to) =>
           supabase
             .from('borrowings')
-            .select('*, item:items(id, asset_tag, serial_number, status), asset:assets(name, slug, requires_notice)')
+            .select('*, item:items(id, asset_tag, serial_number, status), asset:assets(name, slug, requires_notice), booking:hub_bookings(booking_reference)')
             .order('created_at', { ascending: false })
             .order('id')
             .range(from, to),
         ),
-        supabase.from('items').select('*, asset:assets(name, slug, requires_notice)'),
-        supabase.from('assets').select('*'),
+        supabase.from('items').select('*'),
+        supabase.from('assets').select('*').order('name'),
         supabase.from('pricing_config').select('*'),
       ]);
-
       if (iRes.error) throw iRes.error;
       if (aRes.error) throw aRes.error;
       if (pRes.error) throw pRes.error;
-
-      setBorrowings(borrowingRows);
+      setBorrowings(rows);
       setItems((iRes.data ?? []) as Item[]);
       setAssets((aRes.data ?? []) as Asset[]);
       setPricing((pRes.data ?? []) as PricingTier[]);
@@ -72,477 +59,168 @@ export default function AdminGadgets(): JSX.Element {
       console.error('Admin gadget fetch failed', err);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
+  // Realtime: coalesce bursts (approving 5 units = 5 change events) into one reload.
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     fetchData();
-
-    // Real-time subscription for borrowings
+    const soon = (): void => {
+      if (pending.current) clearTimeout(pending.current);
+      pending.current = setTimeout(() => fetchData(), 400);
+    };
     const sub = supabase
       .channel('admin-gadgets')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'borrowings' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'items' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'borrowings' }, soon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'items' }, soon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'assets' }, soon)
       .subscribe();
-
-    return () => { sub.unsubscribe(); };
+    // Late / out / free change with the clock, not just with the data.
+    const clock = setInterval(() => tick((n) => n + 1), 60_000);
+    return () => { sub.unsubscribe(); clearInterval(clock); if (pending.current) clearTimeout(pending.current); };
   }, [fetchData]);
 
-  // ── Derived counts ──
+  // ── Live numbers ──
+  const live = borrowings.filter((b) => LIVE.has(b.status));
+  const states = items.map((i) => unitStateNow(i, live).state);
+  const freeNow = states.filter((s) => s === 'free').length;
+  const outNow = states.filter((s) => s === 'out' || s === 'held').length;
+  const late = borrowings.filter((b) => isBlockingLate(b)).length;
   const pendingCount = borrowings.filter((b) => b.status === 'pending').length;
-  // Approved is the in-use state, so overdue = still out past the scheduled end.
-  const overdueCount = borrowings.filter((b) => isOverdueLoan(b)).length;
-  const maintenanceCount = items.filter((i) => i.status === 'maintenance').length;
-  const brokenCount = items.filter((i) => i.status === 'broken').length;
-  const totalCollected = borrowings
-    .filter((b) => isCountedLoan(b))
-    .reduce((s, b) => s + (b.total_price ?? 0), 0);
+  const resting = items.filter((i) => i.status === 'maintenance' || i.status === 'broken').length;
+  const today = borrowings.filter((b) => (b.status === 'approved' || b.status === 'active' || b.status === 'returned') && isToday(new Date(b.start_time))).length;
 
-  // ── Filtered data per tab ──
-  const pendingBorrowings = borrowings.filter((b) => b.status === 'pending');
-  const activeBorrowings = borrowings.filter(
-    (b) => b.status === 'active' || b.status === 'approved'
-  );
-  const flaggedItems = items.filter((i) => i.status === 'maintenance' || i.status === 'broken');
+  const STATS = [
+    { label: 'Free now', value: freeNow, cls: 'text-emerald-300' },
+    { label: 'Out now', value: outNow, cls: 'text-sky-200' },
+    { label: 'Late', value: late, cls: late ? 'text-rose-200' : 'text-white/60', pulse: late > 0 },
+    { label: 'Waiting', value: pendingCount, cls: pendingCount ? 'text-amber-200' : 'text-white/60' },
+    { label: 'Lent today', value: today, cls: 'text-white' },
+  ];
 
-  const handleDeleteAsset = async (assetId: string): Promise<void> => {
-    setDeletingAssetId(assetId);
-    try {
-      // Check if any items are currently borrowed
-      const borrowed = items.filter((i) => i.asset_id === assetId && i.status === 'borrowed');
-      if (borrowed.length > 0) {
-        toast.error('Cannot delete — some units are currently borrowed. Return them first.');
-        return;
-      }
-      // Also block on pending/approved requests — deleting now would cascade-delete
-      // those borrowings (and their history) before anyone acts on them.
-      const requested = borrowings.filter(
-        (b) => b.asset_id === assetId && (b.status === 'pending' || b.status === 'approved')
-      );
-      if (requested.length > 0) {
-        toast.error('Cannot delete — this asset has pending or approved requests. Resolve them first.');
-        return;
-      }
-      const { error } = await supabase.from('assets').delete().eq('id', assetId);
-      if (error) throw error;
-      toast.success('Asset deleted');
-      setConfirmDeleteAssetId(null);
-      fetchData();
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Delete failed';
-      toast.error(errorMessage);
-    } finally {
-      setDeletingAssetId(null);
-    }
-  };
-
-  const [showExport, setShowExport] = useState(false);
-
-  // Returns false when nothing started in that period, so the dialog stays
-  // open and another month can be picked.
-  const handleExportBorrowings = async (period: ExportPeriod): Promise<boolean> => {
-    const count = exportBorrowingsCsv(borrowings, period);
-    if (count === 0) {
-      toast.error(`No gadget borrowings for ${describePeriod(period)}`);
-      return false;
-    }
-    toast.success(`Exported ${count} borrowings`);
-    return true;
-  };
-
-  const handleDeleteBorrowings = async (deleteAll: boolean): Promise<void> => {
-    if (!deleteAll && (!deleteStartDate || !deleteEndDate)) {
-      toast.error('Please select start and end dates');
-      return;
-    }
-
-    const confirmMsg = deleteAll 
-      ? 'Delete ALL borrowings? This cannot be undone!'
-      : `Delete borrowings from ${deleteStartDate} to ${deleteEndDate}? This cannot be undone!`;
-    
-    if (!window.confirm(confirmMsg)) return;
-
-    setDeleting(true);
-    try {
-      let query = supabase.from('borrowings').delete();
-      
-      if (!deleteAll) {
-        query = query
-          .gte('created_at', new Date(deleteStartDate).toISOString())
-          .lte('created_at', new Date(deleteEndDate + 'T23:59:59').toISOString());
-      } else {
-        query = query.neq('id', '00000000-0000-0000-0000-000000000000'); // Delete all
-      }
-
-      const { error } = await query;
-      if (error) throw error;
-
-      toast.success(deleteAll ? 'All borrowings deleted' : 'Borrowings deleted');
-      setShowDeleteModal(false);
-      setDeleteStartDate('');
-      setDeleteEndDate('');
-      fetchData();
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Delete failed';
-      toast.error(errorMessage);
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  const TABS: { key: TabKey; label: string; icon: React.ElementType; count?: number }[] = [
-    { key: 'assets', label: 'Gadget Models', icon: Layers },
-    { key: 'items', label: 'All Units', icon: Package },
-    { key: 'queue', label: 'Approval Queue', icon: Clock, count: pendingCount },
-    { key: 'active', label: 'Active / Overdue', icon: Activity, count: overdueCount || undefined },
-    { key: 'logs', label: 'Borrowing Logs', icon: FileText },
-    { key: 'maintenance', label: 'Flagged', icon: Wrench, count: maintenanceCount + brokenCount || undefined },
+  const TABS: { key: TabKey; label: string; icon: React.ElementType; badge?: number; badgeCls?: string }[] = [
+    { key: 'desk', label: 'Desk', icon: Store, badge: late, badgeCls: 'bg-rose-500' },
+    { key: 'requests', label: 'Requests', icon: Inbox, badge: pendingCount, badgeCls: 'bg-amber-500' },
+    { key: 'gear', label: 'Gear', icon: Boxes, badge: resting, badgeCls: 'bg-orange-500' },
+    { key: 'history', label: 'History', icon: History },
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <Link to="/admin" className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300">
-              <ArrowLeft className="h-5 w-5" />
-            </Link>
-            <div className="h-10 w-10 rounded-lg bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
-              <Package className="h-5 w-5 text-primary-600 dark:text-primary-400" />
+    <div className="min-h-screen bg-gradient-to-b from-fuchsia-50/60 via-gray-50 to-gray-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900">
+      <style>{ADMIN_CSS}</style>
+
+      {/* Header */}
+      <header className="ga-hero relative overflow-hidden text-white">
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+          {['📸', '💻', '🎨', '🚁', '🎬', '📱'].map((e, i) => (
+            <span key={e} className="ga-float absolute text-4xl opacity-20" style={{ left: `${(i * 17 + 8) % 92}%`, top: `${(i * 31 + 10) % 70}%`, animationDelay: `${i * -1.5}s` }}>{e}</span>
+          ))}
+        </div>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-20">
+          <div className="flex flex-wrap items-center gap-4">
+            <Link to="/admin" aria-label="Back to admin" className="h-10 w-10 rounded-2xl bg-white/15 hover:bg-white/25 flex items-center justify-center"><ArrowLeft className="h-5 w-5" /></Link>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold uppercase tracking-widest text-white/75">Admin</p>
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight">Gadget Ops 🎛️</h1>
             </div>
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Gadget Ops Center</h1>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Manage gear, track borrowings, and maintain equipment</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowManualBorrow(true)}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-primary-600 transition-colors"
-            >
-              <UserPlus className="h-4 w-4" />
-              Manual Borrow
+            <button type="button" onClick={() => fetchData()} aria-label="Refresh" className="h-11 w-11 rounded-2xl bg-white/15 hover:bg-white/25 flex items-center justify-center">
+              <RefreshCw className={`h-5 w-5 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
-            <button
-              onClick={() => setShowExport(true)}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
-            >
-              <Download className="h-4 w-4" />
-              Export
-            </button>
-            <button
-              onClick={() => setShowDeleteModal(true)}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-white dark:bg-slate-800 border border-red-300 dark:border-red-800 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-            >
-              <Trash className="h-4 w-4" />
-              Clear Data
-            </button>
-            <button
-              onClick={fetchData}
-              disabled={loading}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            <button type="button" onClick={() => setLending(true)}
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white text-fuchsia-700 font-black shadow-xl shadow-black/10 hover:scale-[1.03] active:scale-[0.98] transition-transform">
+              <Zap className="h-5 w-5" /> Lend now
             </button>
           </div>
-        </div>
 
-        {/* KPI Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
-          <KPI label="Total Items" value={items.length} color="text-gray-900 dark:text-white" />
-          <KPI label="Available" value={items.filter((i) => i.status === 'available').length} color="text-green-600 dark:text-green-400" />
-          {/* Counted from the borrowings themselves (the same list the Active tab
-              shows), not from items flagged 'borrowed' — two approved loans of
-              one unit, or a flag reset by an unrelated cancellation, made this
-              undercount. */}
-          <KPI label="Borrowed" value={activeBorrowings.length} color="text-blue-600 dark:text-blue-400" />
-          <KPI label="Pending" value={pendingCount} color="text-yellow-600 dark:text-yellow-400" />
-          <KPI label="Overdue" value={overdueCount} color="text-red-600 dark:text-red-400" />
-          <KPI label="Revenue" value={formatPeso(totalCollected)} color="text-green-700 dark:text-green-400" isText />
+          <div className="mt-6 grid grid-cols-2 sm:grid-cols-5 gap-3">
+            {STATS.map((s) => (
+              <div key={s.label} className="rounded-2xl bg-white/10 backdrop-blur ring-1 ring-white/20 px-4 py-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-white/70 flex items-center gap-1.5">
+                  {s.pulse && <span className="h-2 w-2 rounded-full bg-rose-300 animate-ping motion-reduce:animate-none" />}{s.label}
+                </p>
+                <p key={s.value} className={`ga-pop text-3xl font-black tabular-nums ${s.cls}`}>{loading ? '–' : s.value}</p>
+              </div>
+            ))}
+          </div>
         </div>
+      </header>
 
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12 pb-16">
         {/* Tabs */}
-        <div className="flex gap-2 mb-6 overflow-x-auto pb-1">
+        <nav className="flex gap-2 overflow-x-auto p-1.5 rounded-3xl bg-white dark:bg-slate-800 shadow-xl shadow-fuchsia-500/10 border border-gray-100 dark:border-slate-700 mb-6">
           {TABS.map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.key;
+            const on = tab === t.key;
             return (
-              <button
-                key={t.key}
-                onClick={() => setTab(t.key)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${active
-                    ? 'bg-primary-500 text-white'
-                    : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700'
-                  }`}
-              >
-                <Icon className="h-4 w-4" />
-                {t.label}
-                {t.count != null && t.count > 0 && (
-                  <span
-                    className={`ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${active ? 'bg-white/20 text-white' : 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400'
-                      }`}
-                  >
-                    {t.count}
-                  </span>
+              <button key={t.key} type="button" onClick={() => setTab(t.key)}
+                className={`relative flex-1 min-w-[7rem] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl text-sm font-extrabold transition-all ${on ? 'bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-500 text-white shadow-lg shadow-fuchsia-500/30' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700'}`}>
+                <t.icon className="h-4 w-4" /> {t.label}
+                {!!t.badge && t.badge > 0 && (
+                  <span className={`min-w-5 h-5 px-1.5 rounded-full text-[11px] font-black text-white flex items-center justify-center ${on ? 'bg-white/30' : t.badgeCls}`}>{t.badge}</span>
                 )}
               </button>
             );
           })}
-        </div>
+        </nav>
 
-        {/* Tab Content */}
-        <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 shadow-sm">
+        <div key={tab} className="ga-rise rounded-3xl bg-white/80 dark:bg-slate-800/70 border border-gray-100 dark:border-slate-700 shadow-sm">
           {loading ? (
-            <div className="p-12 flex items-center justify-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500" />
-            </div>
-          ) : tab === 'assets' ? (
-            <div className="p-6">
-              {/* Add Asset button */}
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wide">
-                  Gadget Catalogue ({assets.length})
-                </h3>
-                <button
-                  onClick={() => { setEditingAsset(null); setShowAssetForm(true); }}
-                  className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-500 rounded-lg hover:bg-primary-600 transition-colors"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add Asset
-                </button>
-              </div>
-
-              {assets.length === 0 ? (
-                <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-                  <Package className="h-10 w-10 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-                  <p className="font-medium">No assets yet</p>
-                  <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">Add your first piece of equipment above.</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {assets.map((asset) => {
-                    const unitCount = items.filter((i) => i.asset_id === asset.id).length;
-                    const availCount = items.filter((i) => i.asset_id === asset.id && i.status === 'available').length;
-                    const isDeleting = deletingAssetId === asset.id;
-                    return (
-                      <div
-                        key={asset.id}
-                        className="flex items-center justify-between p-4 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-sm transition-shadow"
-                      >
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <h4 className="text-sm font-semibold text-gray-900 dark:text-white">{asset.name}</h4>
-                            {!asset.is_active && (
-                              <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-slate-700 text-gray-500 dark:text-gray-400">Inactive</span>
-                            )}
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-gray-300">
-                              {CATEGORY_LABELS[asset.category]}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
-                            <span>{unitCount} unit{unitCount !== 1 ? 's' : ''} ({availCount} available)</span>
-                            <span className="font-mono">{asset.slug}</span>
-                            <span>{asset.location_mode === 'both' ? 'Inside & Outside' : asset.location_mode === 'inside_only' ? 'Inside Only' : 'Outside Only'}</span>
-                            {asset.requires_notice && (
-                              <span className="text-amber-600 dark:text-amber-400">⚠ Notice required</span>
-                            )}
-                          </div>
-                          {asset.description && (
-                            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1 line-clamp-1">{asset.description}</p>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1 ml-4">
-                          {/* Manage Units */}
-                          <button
-                            onClick={() => setManagingUnitsAsset(asset)}
-                            className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-800 rounded-lg hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-colors"
-                            title="Manage individual units"
-                          >
-                            <Settings2 className="h-3.5 w-3.5" />
-                            Units
-                          </button>
-                          {/* Edit */}
-                          <button
-                            onClick={() => { setEditingAsset(asset); setShowAssetForm(true); }}
-                            className="p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
-                            title="Edit asset"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                          {/* Delete */}
-                          {confirmDeleteAssetId === asset.id ? (
-                            <div className="flex items-center gap-1">
-                              <button
-                                onClick={() => handleDeleteAsset(asset.id)}
-                                disabled={isDeleting}
-                                className="px-3 py-1.5 text-xs font-medium text-white bg-red-500 rounded-lg hover:bg-red-600 disabled:opacity-50"
-                              >
-                                {isDeleting ? 'Deleting…' : 'Confirm'}
-                              </button>
-                              <button
-                                onClick={() => setConfirmDeleteAssetId(null)}
-                                className="px-2 py-1.5 text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => setConfirmDeleteAssetId(asset.id)}
-                              className="p-1.5 rounded-lg text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                              title="Delete asset"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          ) : tab === 'items' ? (
-            <AdminItemStatusTable
+            <div className="p-16 flex justify-center"><div className="h-10 w-10 rounded-full border-4 border-fuchsia-200 border-t-fuchsia-600 animate-spin" /></div>
+          ) : tab === 'desk' ? (
+            <DeskPanel borrowings={borrowings} items={items} assets={assets} onRefresh={fetchData} onLend={() => setLending(true)} onOpenQueue={() => setTab('requests')} />
+          ) : tab === 'requests' ? (
+            <RequestsPanel borrowings={borrowings} items={items} assets={assets} onRefresh={fetchData} />
+          ) : tab === 'gear' ? (
+            <GearPanel
+              assets={assets}
               items={items}
-              activeBorrowings={activeBorrowings}
+              borrowings={borrowings}
               onRefresh={fetchData}
+              onAddAsset={() => setAssetForm({ asset: null })}
+              onEditAsset={(a) => setAssetForm({ asset: a })}
             />
-          ) : tab === 'queue' ? (
-            pendingBorrowings.length === 0 ? (
-              <div className="p-12 text-center text-gray-500 dark:text-gray-400">
-                <CheckCircle className="h-10 w-10 mx-auto mb-3 text-green-400 dark:text-green-500" />
-                <p className="font-medium">All clear — no pending requests.</p>
-              </div>
-            ) : (
-              <AdminBorrowingTable borrowings={pendingBorrowings} onRefresh={fetchData} />
-            )
-          ) : tab === 'active' ? (
-            <AdminBorrowingTable borrowings={activeBorrowings} onRefresh={fetchData} />
-          ) : tab === 'logs' ? (
-            <BorrowingLogsTable borrowings={borrowings} />
-          ) : tab === 'maintenance' ? (
-            <AdminItemStatusTable
-              items={flaggedItems}
-              activeBorrowings={[]}
-              onRefresh={fetchData}
-            />
-          ) : null}
+          ) : (
+            <HistoryPanel borrowings={borrowings} assets={assets} onRefresh={fetchData} />
+          )}
         </div>
       </div>
 
-      {showExport && (
-        <ExportPeriodDialog
-          title="Export gadget borrowings"
-          basis="start date"
-          onExport={handleExportBorrowings}
-          onClose={() => setShowExport(false)}
-        />
-      )}
-
-      {/* Manual Borrow Modal */}
-      {showManualBorrow && (
-        <ManualBorrowModal
+      {lending && (
+        <DeskLendModal
           assets={assets}
           items={items}
+          borrowings={borrowings}
           pricing={pricing}
-          onClose={() => setShowManualBorrow(false)}
-          onSuccess={() => { setShowManualBorrow(false); fetchData(); }}
+          onClose={() => setLending(false)}
+          onSuccess={() => { setLending(false); fetchData(); }}
         />
       )}
-
-      {showAssetForm && (
+      {assetForm && (
         <AssetFormModal
-          asset={editingAsset}
-          onClose={() => { setShowAssetForm(false); setEditingAsset(null); }}
-          onSuccess={() => { setShowAssetForm(false); setEditingAsset(null); fetchData(); }}
+          asset={assetForm.asset}
+          onClose={() => setAssetForm(null)}
+          onSuccess={() => { setAssetForm(null); fetchData(); }}
         />
-      )}
-
-      {managingUnitsAsset && (
-        <ItemManagementPanel
-          asset={managingUnitsAsset}
-          items={items}
-          onClose={() => setManagingUnitsAsset(null)}
-          onRefresh={fetchData}
-        />
-      )}
-
-      {/* Delete Borrowings Modal */}
-      {showDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white dark:bg-slate-800 rounded-lg p-6 max-w-md w-full mx-4">
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Delete Borrowing Data</h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-              Choose how to delete borrowing records. This action cannot be undone!
-            </p>
-
-            <div className="space-y-4 mb-6">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  Delete by Date Range
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="date"
-                    value={deleteStartDate}
-                    onChange={(e) => setDeleteStartDate(e.target.value)}
-                    className="rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white shadow-sm focus:ring-primary-500 focus:border-primary-500 text-sm"
-                  />
-                  <input
-                    type="date"
-                    value={deleteEndDate}
-                    onChange={(e) => setDeleteEndDate(e.target.value)}
-                    className="rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white shadow-sm focus:ring-primary-500 focus:border-primary-500 text-sm"
-                  />
-                </div>
-                <button
-                  onClick={() => handleDeleteBorrowings(false)}
-                  disabled={deleting || !deleteStartDate || !deleteEndDate}
-                  className="mt-2 w-full px-4 py-2 bg-orange-600 text-white rounded-md hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
-                >
-                  {deleting ? 'Deleting...' : 'Delete by Date Range'}
-                </button>
-              </div>
-
-              <div className="border-t border-gray-200 dark:border-slate-700 pt-4">
-                <button
-                  onClick={() => handleDeleteBorrowings(true)}
-                  disabled={deleting}
-                  className="w-full px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium"
-                >
-                  {deleting ? 'Deleting...' : 'Delete ALL Borrowings'}
-                </button>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => {
-                  setShowDeleteModal(false);
-                  setDeleteStartDate('');
-                  setDeleteEndDate('');
-                }}
-                disabled={deleting}
-                className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-md hover:bg-gray-50 dark:hover:bg-slate-700 disabled:opacity-50"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
       )}
     </div>
   );
 }
 
-function KPI({ label, value, color, isText }: { label: string; value: number | string; color: string; isText?: boolean }): JSX.Element {
-  return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 px-4 py-3">
-      <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">{label}</p>
-      <p className={`text-xl font-bold mt-1 ${color}`}>{isText ? value : value}</p>
-    </div>
-  );
+const ADMIN_CSS = `
+.ga-hero {
+  background: linear-gradient(120deg, #4c1d95, #7c3aed, #c026d3, #db2777, #7c3aed);
+  background-size: 300% 300%;
+  animation: ga-bg 22s ease infinite;
 }
+@keyframes ga-bg { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+.ga-float { animation: ga-float 12s ease-in-out infinite; }
+@keyframes ga-float { 0%,100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-16px) rotate(6deg); } }
+.ga-rise, .g-rise { animation: ga-rise .45s cubic-bezier(.2,.9,.3,1.15) backwards; }
+@keyframes ga-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+.ga-pop, .g-pop { display: inline-block; animation: ga-pop .45s cubic-bezier(.2,.9,.3,1.6) backwards; }
+@keyframes ga-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .ga-hero, .ga-float, .ga-rise, .g-rise, .ga-pop, .g-pop { animation: none !important; }
+}
+`;

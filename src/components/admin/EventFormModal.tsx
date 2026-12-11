@@ -5,6 +5,12 @@ import { supabase } from '../../lib/supabase';
 import toast from 'react-hot-toast';
 import type { CalendarEvent } from '../../types';
 import { EVENT_CATEGORY_OPTIONS, getEventCategoryStyle, type EventCategory } from '../../lib/eventCategories';
+import {
+  ACCESS_META, GATHERING_KINDS, TEAM_SESSION, accessOf, prettyTime, slotsOf, slotsOverlap, spaceColor, spacesClash,
+  type GatheringAccess, type HubSpace,
+} from '../../lib/gatherings';
+
+interface VenueBooking { id: string; title: string; venue_id: string; event_dates: unknown; start_time: string; end_time: string }
 
 interface EventDate {
   date: string;
@@ -27,6 +33,10 @@ export interface EventFormPrefill {
   eventDates?: EventDate[];
   /** Set when promoting a hub_bookings row — recorded on the created event. */
   promotedBookingId?: string;
+  /** Migration 080: open / exclusive / team, what kind, and the space. */
+  access?: GatheringAccess;
+  gathering_type?: string | null;
+  venue_id?: string | null;
 }
 
 interface EventFormModalProps {
@@ -92,9 +102,50 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
       return [{ date: format(addDays(new Date(), 7), 'yyyy-MM-dd'), start_time: '14:00', end_time: '17:00' }];
     })(),
     is_featured: event?.is_featured ?? false,
-    category: (event?.category ?? 'other') as EventCategory,
+    category: (event?.category ?? (prefill?.access === 'team' ? 'community' : 'other')) as EventCategory,
     status: event?.status ?? 'published' as 'draft' | 'published' | 'cancelled',
+    access: (event ? accessOf(event) : prefill?.access ?? 'open') as GatheringAccess,
+    gathering_type: (event?.gathering_type ?? prefill?.gathering_type ?? '') as string,
+    venue_id: (event?.venue_id ?? prefill?.venue_id ?? '') as string,
   });
+
+  // ── Spaces (migration 080) ──────────────────────────────────────
+  // If hub_spaces isn't there yet the picker hides and the new columns are
+  // left out of the save, so this form keeps working before 080 is run.
+  const [spaces, setSpaces] = useState<HubSpace[] | null>(null);
+  const [venueBookings, setVenueBookings] = useState<VenueBooking[]>([]);
+  useEffect(() => {
+    (async () => {
+      const { data, error } = await supabase.from('hub_spaces').select('*').eq('is_active', true).order('sort_order');
+      if (error) { setSpaces(null); return; }
+      setSpaces((data ?? []) as HubSpace[]);
+      const { data: evs } = await supabase
+        .from('events')
+        .select('id, title, venue_id, event_dates, start_time, end_time')
+        .eq('status', 'published')
+        .not('venue_id', 'is', null);
+      setVenueBookings((evs ?? []) as VenueBooking[]);
+    })();
+  }, []);
+
+  const pickedSpace = spaces?.find((s) => s.id === form.venue_id);
+  const clashes = (() => {
+    if (!pickedSpace || !spaces) return [];
+    const mine = form.eventDates.map((d) => ({ date: d.date, start_time: d.start_time, end_time: d.end_time }));
+    const out: { title: string; space: string; when: string }[] = [];
+    for (const vb of venueBookings) {
+      if (event && vb.id === event.id) continue;
+      const theirSpace = spaces.find((s) => s.id === vb.venue_id);
+      if (!spacesClash(pickedSpace, theirSpace)) continue;
+      for (const t of slotsOf(vb)) {
+        if (mine.some((m) => slotsOverlap(m, t))) {
+          out.push({ title: vb.title, space: theirSpace?.name ?? '', when: `${t.date} · ${prettyTime(t.start_time)}–${prettyTime(t.end_time)}` });
+          break;
+        }
+      }
+    }
+    return out;
+  })();
 
   // ── Detect if current poster is from Supabase Storage ───────────────
   useEffect(() => {
@@ -251,6 +302,11 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
         is_featured: form.is_featured,
         category: form.category,
         status: form.status,
+        ...(spaces ? {
+          access: form.access,
+          gathering_type: form.access === 'team' ? TEAM_SESSION : form.gathering_type || null,
+          venue_id: form.venue_id || null,
+        } : {}),
         ...(isEditing ? {} : { created_by: user?.id ?? null, promoted_booking_id: prefill?.promotedBookingId ?? null }),
       };
 
@@ -667,6 +723,72 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
             />
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Facebook page or profile name for easier contact</p>
           </div>
+
+          {/* ── Who can come + where (migration 080) ─────────────────── */}
+          {spaces && (
+            <div className="rounded-2xl border border-violet-100 dark:border-slate-700 bg-gradient-to-br from-violet-50/60 to-amber-50/40 dark:from-slate-800 dark:to-slate-800 p-4 space-y-4">
+              <div>
+                <span className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Who can come?</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['open', 'exclusive', 'team'] as const).map((a) => {
+                    const m = ACCESS_META[a];
+                    const on = form.access === a;
+                    return (
+                      <button key={a} type="button" onClick={() => updateField('access', a)}
+                        className={`rounded-xl px-3 py-2.5 text-left transition-all border ${on ? `bg-gradient-to-br ${m.gradient} text-white border-transparent shadow-md scale-[1.02]` : 'bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-600 hover:border-violet-300'}`}>
+                        <span className="text-lg" aria-hidden="true">{m.emoji}</span>
+                        <span className={`block text-sm font-bold ${on ? '' : 'text-gray-800 dark:text-gray-100'}`}>{m.short}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {form.access !== 'team' && (
+                <div>
+                  <span className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">What kind?</span>
+                  <div className="flex flex-wrap gap-2">
+                    {GATHERING_KINDS.map((k) => (
+                      <button key={k.value} type="button" onClick={() => updateField('gathering_type', form.gathering_type === k.value ? '' : k.value)}
+                        className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${form.gathering_type === k.value ? 'bg-violet-600 text-white border-transparent' : 'bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-slate-600 hover:border-violet-300'}`}>
+                        {k.emoji} {k.value}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div>
+                <span className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Where in the Hub?</span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <button type="button" onClick={() => updateField('venue_id', '')}
+                    className={`rounded-xl px-3 py-2.5 text-left text-sm border transition-all ${!form.venue_id ? 'border-violet-500 bg-white dark:bg-slate-900 ring-2 ring-violet-500/20' : 'border-gray-200 dark:border-slate-600 bg-white/70 dark:bg-slate-900/60 hover:border-violet-300'}`}>
+                    <span className="block font-bold text-gray-800 dark:text-gray-100">Not set</span>
+                    <span className="block text-xs text-gray-500">Decide later</span>
+                  </button>
+                  {spaces.map((s) => {
+                    const on = form.venue_id === s.id;
+                    const c = spaceColor(s.color);
+                    return (
+                      <button key={s.id} type="button" onClick={() => updateField('venue_id', s.id)}
+                        className={`relative overflow-hidden rounded-xl px-3 py-2.5 text-left text-sm border transition-all ${on ? 'border-violet-500 bg-white dark:bg-slate-900 ring-2 ring-violet-500/20 scale-[1.02]' : 'border-gray-200 dark:border-slate-600 bg-white/70 dark:bg-slate-900/60 hover:border-violet-300'}`}>
+                        <span className={`absolute inset-x-0 top-0 h-1 ${c.bar}`} />
+                        <span className="block font-bold text-gray-800 dark:text-gray-100">{s.name}</span>
+                        <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">{s.area}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {clashes.length > 0 && (
+                  <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-400/40 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
+                    <p className="font-bold">⚠️ Heads up: this overlaps with</p>
+                    <ul className="mt-1 space-y-0.5">
+                      {clashes.map((c, i) => <li key={i}>• {c.title} ({c.space}, {c.when})</li>)}
+                    </ul>
+                    <p className="mt-1 text-xs opacity-80">You can still save. Move the furniture or pick another space if needed.</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* ── Category — drives the color/group this event shows under
               on the public calendar. Explicit choice instead of the old

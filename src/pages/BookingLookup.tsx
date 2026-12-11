@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase';
 import BookingTicket, { type BookingTicketData } from '../components/booking/BookingTicket';
 import EventProposalTicket, { type EventProposalTicketData } from '../components/booking/EventProposalTicket';
 import RequestQueue from '../components/booking/RequestQueue';
+import GadgetTicket, { type GadgetTicketData } from '../components/gadgets/GadgetTicket';
+import { digitsOnly } from '../lib/gadgetStatus';
 import toast from 'react-hot-toast';
 
 // hub_bookings is the live booking table (the one Bookings.tsx writes to).
@@ -17,17 +19,21 @@ import toast from 'react-hot-toast';
 // (event proposal) row — both use the same 6-character reference format,
 // so a single search here checks both tables rather than making the user
 // know or care which kind of thing they submitted.
+type Method = 'reference' | 'email' | 'mobile';
+
 export default function BookingLookup(): JSX.Element {
   const [searchParams] = useSearchParams();
-  const [lookupMethod, setLookupMethod] = useState<'reference' | 'email'>('reference');
+  const [lookupMethod, setLookupMethod] = useState<Method>('reference');
   const [reference, setReference] = useState('');
   const [email, setEmail] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [gadgets, setGadgets] = useState<GadgetTicketData[]>([]);
   const [bookings, setBookings] = useState<BookingTicketData[]>([]);
   const [proposals, setProposals] = useState<EventProposalTicketData[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
 
-  const runSearch = async (method: 'reference' | 'email', value: string): Promise<void> => {
+  const runSearch = async (method: Method, value: string): Promise<void> => {
     setLoading(true);
     setSearched(true);
     try {
@@ -41,12 +47,26 @@ export default function BookingLookup(): JSX.Element {
       const reference = method === 'reference' ? value.toUpperCase() : null;
       const email = method === 'email' ? value : null;
 
-      const [bookingRes, proposalRes] = await Promise.all([
-        supabase.rpc('lookup_hub_booking', { p_reference: reference, p_email: email }),
-        supabase.rpc('lookup_event_proposal', { p_reference: reference, p_email: email }),
+      // Gadget requests (078): by reference, or by the mobile number they
+      // were made with. Room bookings/proposals have no mobile lookup.
+      const isGadgetRef = !!reference && /^BRW-/.test(reference.trim());
+      const skipRooms = method === 'mobile' || isGadgetRef;
+      const none = Promise.resolve({ data: [], error: null });
+      const [bookingRes, proposalRes, gadgetRes] = await Promise.all([
+        skipRooms ? none : supabase.rpc('lookup_hub_booking', { p_reference: reference, p_email: email }),
+        skipRooms ? none : supabase.rpc('lookup_event_proposal', { p_reference: reference, p_email: email }),
+        method === 'email' ? none : supabase.rpc('lookup_borrowing', {
+          p_reference: method === 'reference' ? reference!.trim() : null,
+          p_mobile: method === 'mobile' ? digitsOnly(value) : null,
+        }),
       ]);
       if (bookingRes.error) throw bookingRes.error;
       if (proposalRes.error) throw proposalRes.error;
+      // Before migration 078 the gadget lookup doesn't exist yet — don't
+      // let that break room-booking searches.
+      const foundGadgets = gadgetRes.error ? [] : ((gadgetRes.data ?? []) as GadgetTicketData[]);
+      if (gadgetRes.error && method === 'mobile') throw gadgetRes.error;
+      setGadgets(foundGadgets);
 
       const foundBookings = ((bookingRes.data as unknown as (Omit<BookingTicketData, 'package'> & { package_name: string | null })[]) || [])
         .map(({ package_name, ...rest }) => ({ ...rest, package: package_name ? { name: package_name } : null }));
@@ -54,7 +74,7 @@ export default function BookingLookup(): JSX.Element {
       setBookings(foundBookings);
       setProposals(foundProposals);
 
-      if (foundBookings.length === 0 && foundProposals.length === 0) {
+      if (foundBookings.length === 0 && foundProposals.length === 0 && foundGadgets.length === 0) {
         toast.error('Nothing found');
       }
     } catch (error) {
@@ -79,17 +99,17 @@ export default function BookingLookup(): JSX.Element {
 
   const handleSearch = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
-    await runSearch(lookupMethod, lookupMethod === 'reference' ? reference : email);
+    await runSearch(lookupMethod, lookupMethod === 'reference' ? reference : lookupMethod === 'email' ? email : mobile);
   };
 
-  const totalResults = bookings.length + proposals.length;
+  const totalResults = bookings.length + proposals.length + gadgets.length;
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Booking &amp; Event Lookup</h1>
         <p className="mt-2 text-gray-600 dark:text-gray-400">
-          Find your space booking or event proposal using its reference number or your email address.
+          Find your space booking, event proposal or gadget request using its reference number, your email, or your mobile number.
         </p>
       </div>
 
@@ -99,14 +119,14 @@ export default function BookingLookup(): JSX.Element {
           {/* Method Selection */}
           <div>
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Search by:</label>
-            <div className="mt-2 space-x-4">
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
               <label className="inline-flex items-center">
                 <input
                   type="radio"
                   className="form-radio text-primary-600"
                   value="reference"
                   checked={lookupMethod === 'reference'}
-                  onChange={(e) => setLookupMethod(e.target.value as 'reference' | 'email')}
+                  onChange={(e) => setLookupMethod(e.target.value as Method)}
                 />
                 <span className="ml-2 dark:text-gray-300">Reference Number</span>
               </label>
@@ -116,9 +136,19 @@ export default function BookingLookup(): JSX.Element {
                   className="form-radio text-primary-600"
                   value="email"
                   checked={lookupMethod === 'email'}
-                  onChange={(e) => setLookupMethod(e.target.value as 'reference' | 'email')}
+                  onChange={(e) => setLookupMethod(e.target.value as Method)}
                 />
                 <span className="ml-2 dark:text-gray-300">Email Address</span>
+              </label>
+              <label className="inline-flex items-center">
+                <input
+                  type="radio"
+                  className="form-radio text-primary-600"
+                  value="mobile"
+                  checked={lookupMethod === 'mobile'}
+                  onChange={() => setLookupMethod('mobile')}
+                />
+                <span className="ml-2 dark:text-gray-300">Mobile (gadgets)</span>
               </label>
             </div>
           </div>
@@ -135,13 +165,35 @@ export default function BookingLookup(): JSX.Element {
                   id="reference"
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
-                  placeholder="e.g., ITSX93"
+                  placeholder="e.g., ITSX93 or BRW-AB12CD"
                   className="shadow-sm focus:ring-primary-500 focus:border-primary-500 block w-full sm:text-sm border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 rounded-md"
                   required
                 />
               </div>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 This was shown on your ticket right after you booked a space or proposed an event.
+              </p>
+            </div>
+          ) : lookupMethod === 'mobile' ? (
+            <div>
+              <label htmlFor="mobile" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Mobile Number
+              </label>
+              <div className="mt-1">
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  id="mobile"
+                  value={mobile}
+                  onChange={(e) => setMobile(digitsOnly(e.target.value).slice(0, 13))}
+                  placeholder="09XX XXX XXXX"
+                  className="shadow-sm focus:ring-primary-500 focus:border-primary-500 block w-full sm:text-sm border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 rounded-md"
+                  required
+                  minLength={10}
+                />
+              </div>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                The number you gave when you borrowed a gadget. Shows all your gadget requests.
               </p>
             </div>
           ) : (
@@ -189,7 +241,7 @@ export default function BookingLookup(): JSX.Element {
               <Calendar className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500" />
               <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-white">Nothing found</h3>
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                Please check your {lookupMethod === 'reference' ? 'reference number' : 'email address'} and try again.
+                Please check your {lookupMethod === 'reference' ? 'reference number' : lookupMethod === 'email' ? 'email address' : 'mobile number'} and try again.
               </p>
             </div>
           ) : (
@@ -202,6 +254,9 @@ export default function BookingLookup(): JSX.Element {
               ))}
               {proposals.map((proposal) => (
                 <EventProposalTicket key={proposal.proposal_reference} proposal={proposal} />
+              ))}
+              {gadgets.map((g) => (
+                <GadgetTicket key={g.borrowing_reference} ticket={g} />
               ))}
             </div>
           )}

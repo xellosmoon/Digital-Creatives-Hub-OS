@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { format } from 'date-fns';
 import {
@@ -13,7 +13,7 @@ import {
 import toast from 'react-hot-toast';
 import { supabase } from '../lib/supabase';
 import { calculatePackagePrice, formatPeso, isPricingDisabled } from '../lib/hubPricingEngine';
-import { calculateTotalRate, formatPeso as formatPesoGadgets, PRICING_ENABLED as GADGETS_PRICING_ENABLED } from '../lib/pricingEngine';
+import { calculateTotalRate, computeDurationHours, formatPeso as formatPesoGadgets, PRICING_ENABLED as GADGETS_PRICING_ENABLED } from '../lib/pricingEngine';
 import type { RentalPackage, HubPriceEstimate, PackageRequiredAsset, Purpose } from '../types/hub';
 import type { Asset, Item, PricingTier, AssetAvailability } from '../types/gadgets';
 import { BUNDLE_SLUGS } from '../types/hub';
@@ -91,17 +91,6 @@ const STEP_META: { key: Step; label: string }[] = [
 
 type BookingType = 'individual' | 'group' | 'event';
 
-const GATHERING_TYPES = ['Meeting', 'Workshop', 'Seminar', 'Other'] as const;
-
-// Each gathering type gets its own color/icon identity instead of a single
-// uniform highlight color, so the four cards read as distinct choices.
-const GATHERING_STYLE: Record<typeof GATHERING_TYPES[number], { icon: React.ComponentType<{ className?: string }>; gradient: string; border: string; ring: string; iconText: string }> = {
-  Meeting: { icon: Users, gradient: 'from-indigo-500 to-blue-600', border: 'border-indigo-500', ring: 'ring-indigo-500/20', iconText: 'text-indigo-600' },
-  Workshop: { icon: Monitor, gradient: 'from-amber-500 to-orange-600', border: 'border-amber-500', ring: 'ring-amber-500/20', iconText: 'text-amber-600' },
-  Seminar: { icon: BookOpen, gradient: 'from-teal-500 to-emerald-600', border: 'border-teal-500', ring: 'ring-teal-500/20', iconText: 'text-teal-600' },
-  Other: { icon: Sparkles, gradient: 'from-pink-500 to-rose-600', border: 'border-pink-500', ring: 'ring-pink-500/20', iconText: 'text-pink-600' },
-};
-
 // ── Extended package type ──────────────────────────────────────────
 interface PkgExtra extends RentalPackage {
   bundleAvailable: boolean;
@@ -117,12 +106,17 @@ interface SelectedEquipment {
 export default function Bookings(): JSX.Element {
   const location = useLocation();
   const navigate = useNavigate();
+  // Coming from /book: ?who=solo | friends picks the booking type for them.
+  const [searchParams] = useSearchParams();
+  const who = searchParams.get('who');
   const preselected = (location.state as { preselectedPackage?: string; preselectedDate?: string; preselectedTime?: string; prefillProfile?: { name: string; email: string; phone: string } }) ?? {};
 
   // ── State ─────────────────────────────────────────────────────────
-  const [step, setStep] = useState<Step>('bookingType');
-  const [bookingType, setBookingType] = useState<BookingType | null>(null);
-  const [groupSize, setGroupSize] = useState<number>(1);
+  // 'group' now means friends coworking side by side (seats × people).
+  // Gatherings and team sessions moved to /book/gathering (migration 080).
+  const [step, setStep] = useState<Step>(who === 'solo' || who === 'friends' ? 'package' : 'bookingType');
+  const [bookingType, setBookingType] = useState<BookingType | null>(who === 'solo' ? 'individual' : who === 'friends' ? 'group' : null);
+  const [groupSize, setGroupSize] = useState<number>(who === 'friends' ? 2 : 1);
   const [packages, setPackages] = useState<PkgExtra[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -131,7 +125,6 @@ export default function Bookings(): JSX.Element {
   const [estimate, setEstimate] = useState<HubPriceEstimate | null>(null);
   const [assets, setAssets] = useState<AssetAvailability[]>([]);
   const [allPricing, setAllPricing] = useState<PricingTier[]>([]);
-  const [allItems, setAllItems] = useState<Item[]>([]);
   const [selectedEquipment, setSelectedEquipment] = useState<SelectedEquipment[]>([]);
   const [equipmentTotal, setEquipmentTotal] = useState(0);
   const [showCustomTime, setShowCustomTime] = useState(false);
@@ -207,14 +200,7 @@ export default function Bookings(): JSX.Element {
 
   // ── Group bookings don't pick a package (no group pricing yet) —
   //    auto-assign a placeholder so seats/pricing plumbing still works ──
-  useEffect(() => {
-    if (bookingType === 'group' && !pkg && packages.length > 0) {
-      const fallback = packages.find(p => p.slug === 'coworking_hourly')
-        || packages.find(p => !p.is_bundle && !p.requires_student_flag)
-        || packages[0];
-      setPkg(fallback);
-    }
-  }, [bookingType, packages, pkg]);
+
 
   // ── Fetch equipment ────────────────────────────────────────────────
   useEffect(() => {
@@ -234,16 +220,17 @@ export default function Bookings(): JSX.Element {
         const itemList = (itemsRes.data ?? []) as Item[];
         const pricingList = (pricingRes.data ?? []) as PricingTier[];
 
-        setAllItems(itemList);
         setAllPricing(pricingList);
 
         const avail: AssetAvailability[] = assetList.map((asset) => {
           const items = itemList.filter((i) => i.asset_id === asset.id);
+          // Whether a unit is free depends on the booking's time — that's
+          // checked when the request is saved. Here: units not flagged.
           return {
             asset,
             totalItems: items.length,
-            availableItems: items.filter((i) => i.status === 'available').length,
-            borrowedItems: items.filter((i) => i.status === 'borrowed').length,
+            availableItems: items.filter((i) => i.status !== 'maintenance' && i.status !== 'broken' && i.status !== 'retired').length,
+            borrowedItems: 0,
             maintenanceItems: items.filter((i) => i.status === 'maintenance').length,
             brokenItems: items.filter((i) => i.status === 'broken').length,
           };
@@ -315,12 +302,9 @@ export default function Bookings(): JSX.Element {
   const canProceed = (): boolean => {
     switch (step) {
       case 'bookingType': return !!bookingType;
-      case 'package': return bookingType === 'group' ? !!form.gathering_type : !!pkg;
+      case 'package': return !!pkg && (bookingType !== 'group' || groupSize >= 2);
       case 'datetime': return !!form.date && !!form.start && !!form.end;
       case 'details':
-        if (bookingType === 'group') {
-          return !!form.name.trim() && !!form.email.trim() && !!form.phone.trim() && !!form.organization.trim() && !!form.facebook_link.trim() && groupSize >= 2 && form.purposes.length > 0;
-        }
         return !!form.name.trim() && !!form.email.trim() && form.purposes.length > 0;
       case 'equipment': return true;
       case 'agreement': return Object.values(agreementChecks).every(v => v);
@@ -388,7 +372,7 @@ export default function Bookings(): JSX.Element {
           purpose: form.purposes.length > 0 ? form.purposes : null,
           booking_type: bookingType || 'individual',
           group_size: bookingType === 'group' ? groupSize : null,
-          gathering_type: bookingType === 'group' ? form.gathering_type || null : null,
+          gathering_type: null,
           notes: agreementNotes || null,
           organization: form.organization || null,
           designation: form.designation || null,
@@ -400,38 +384,54 @@ export default function Bookings(): JSX.Element {
 
       // Create borrowings for selected equipment (one row per unit requested)
       if (selectedEquipment.length > 0 && booking) {
-        const usedItemIds = new Set<string>();
+        // Units free for THIS booking's time (not a "right now" label), saved
+        // through create_borrowing linked to the booking — approving or
+        // rejecting the booking then approves/cancels these too, and the
+        // borrower's details come from the booking (078).
         for (const { asset, quantity } of selectedEquipment) {
           const assetPricing = allPricing.filter((p) => p.asset_id === asset.id);
           const priceEstimate = calculateTotalRate(assetPricing, asset, 'inside', startISO, endISO);
-          if (!priceEstimate) continue;
 
-          const availableItems = allItems.filter(
-            (i) => i.asset_id === asset.id && i.status === 'available' && !usedItemIds.has(i.id)
-          );
-
-          if (availableItems.length < quantity) {
-            toast.error(`Only ${availableItems.length} of ${quantity} requested ${asset.name} unit(s) were available and reserved.`);
+          const { data: freeRows, error: freeErr } = await supabase.rpc('get_available_items', {
+            p_asset_id: asset.id, p_start: startISO, p_end: endISO,
+          });
+          const freeIds = freeErr ? [] : ((freeRows ?? []) as { item_id: string }[]).map((r) => r.item_id);
+          if (freeIds.length < quantity) {
+            toast.error(`Only ${freeIds.length} of ${quantity} ${asset.name} unit(s) are free at that time — reserved what was free.`);
           }
 
-          for (const item of availableItems.slice(0, quantity)) {
-            usedItemIds.add(item.id);
-            const { error: borrowError } = await supabase.from('borrowings').insert({
-              user_id: userId,
-              item_id: item.id,
-              asset_id: asset.id,
-              booking_id: booking.id,
-              usage_type: 'inside',
-              destination_location: 'Digital Creatives Hub',
-              start_time: startISO,
-              end_time: endISO,
-              duration_hours: priceEstimate.durationHours,
-              matched_tier_hours: priceEstimate.matchedTier.duration_hours,
-              total_price: priceEstimate.totalPrice,
-              status: 'pending',
-              purpose: form.purposes.length > 0 ? form.purposes : null,
+          let reserved = 0;
+          for (const itemId of freeIds) {
+            if (reserved >= quantity) break;
+            const { error: borrowError } = await supabase.rpc('create_borrowing', {
+              payload: {
+                item_id: itemId,
+                asset_id: asset.id,
+                booking_id: booking.id,
+                usage_type: 'inside',
+                destination_location: 'Digital Creatives Hub',
+                start_time: startISO,
+                end_time: endISO,
+                duration_hours: priceEstimate?.durationHours ?? computeDurationHours(startISO, endISO),
+                matched_tier_hours: priceEstimate?.matchedTier.duration_hours ?? 0,
+                total_price: priceEstimate?.totalPrice ?? 0,
+                purpose: form.purposes.length > 0 ? form.purposes.join(', ') : null,
+                borrower_name: booking.guest_name ?? null,
+                borrower_contact: booking.guest_phone || booking.guest_email || null,
+                borrower_office: form.organization || null,
+                late_fee_rate: asset.default_late_fee_rate,
+                late_fee_unit: asset.default_late_fee_unit,
+              },
             });
-            if (borrowError) console.error('Failed to reserve equipment unit:', borrowError);
+            // 23P01: taken a moment ago — try the next free unit.
+            if (borrowError) {
+              if (borrowError.code !== '23P01') console.error('Failed to reserve equipment unit:', borrowError);
+              continue;
+            }
+            reserved++;
+          }
+          if (reserved < Math.min(quantity, freeIds.length)) {
+            toast.error(`Couldn't reserve every ${asset.name} — the Hub will sort it out when approving.`);
           }
         }
       }
@@ -449,7 +449,7 @@ export default function Bookings(): JSX.Element {
         booking_type: booking.booking_type,
         gathering_type: booking.gathering_type,
         group_size: booking.group_size,
-        package: bookingType !== 'group' ? { name: pkg.name } : null,
+        package: { name: pkg.name },
       });
       setStep('ticket');
     } catch (err: unknown) {
@@ -553,7 +553,7 @@ export default function Bookings(): JSX.Element {
                       {done ? <Check className="h-4 w-4" /> : i + 1}
                     </span>
                     <span className={`hidden sm:inline text-sm font-medium transition-colors duration-300 ${active ? 'text-[#F59E0B]' : done ? 'text-[#0C2340]' : 'text-gray-400 dark:text-gray-500'}`}>
-                      {s.key === 'package' && bookingType === 'group' ? 'Meeting Type' : s.label}
+                      {s.label}
                     </span>
                   </div>
                 </div>
@@ -587,8 +587,8 @@ export default function Bookings(): JSX.Element {
                       <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white mb-3 shadow-sm mx-auto">
                         <Laptop className="h-6 w-6" />
                       </div>
-                      <h3 className="font-bold text-gray-900 dark:text-white text-base mb-1">Individual Coworking</h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">For solo work or study</p>
+                      <h3 className="font-bold text-gray-900 dark:text-white text-base mb-1">Just me</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">A seat for solo work or study</p>
                       {bookingType === 'individual' && (
                         <div className="absolute top-4 right-4">
                           <CheckCircle className="h-5 w-5 text-sky-600" />
@@ -597,7 +597,7 @@ export default function Bookings(): JSX.Element {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setBookingType('group')}
+                      onClick={() => { setBookingType('group'); setGroupSize((g) => Math.max(2, g)); }}
                       className={`relative text-center rounded-2xl border-2 p-6 transition-all duration-300 ${
                         bookingType === 'group'
                           ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-900/30 ring-4 ring-emerald-500/20 scale-[1.02] shadow-lg'
@@ -607,8 +607,8 @@ export default function Bookings(): JSX.Element {
                       <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white mb-3 shadow-sm mx-auto">
                         <Users className="h-6 w-6" />
                       </div>
-                      <h3 className="font-bold text-gray-900 dark:text-white text-base mb-1">Group Booking</h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">For meetings, study groups, team coworking</p>
+                      <h3 className="font-bold text-gray-900 dark:text-white text-base mb-1">Me + friends</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Seats together, everyone on their own thing</p>
                       {bookingType === 'group' && (
                         <div className="absolute top-4 right-4">
                           <CheckCircle className="h-5 w-5 text-emerald-600" />
@@ -617,65 +617,38 @@ export default function Bookings(): JSX.Element {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setBookingType('event');
-                        navigate('/propose-event');
-                      }}
+                      onClick={() => navigate('/book')}
                       className="relative text-center rounded-2xl border-2 p-6 transition-all duration-300 border-gray-200/80 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-orange-300 dark:hover:border-orange-500 hover:shadow-md hover:scale-[1.01]"
                     >
                       <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white mb-3 shadow-sm mx-auto">
                         <PartyPopper className="h-6 w-6" />
                       </div>
-                      <h3 className="font-bold text-gray-900 dark:text-white text-base mb-1">Public Event</h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">For workshops, meetups open to public</p>
+                      <h3 className="font-bold text-gray-900 dark:text-white text-base mb-1">A team or a gathering?</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Meetings, workshops, team days. They go on the calendar.</p>
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* ═══ STEP: MEETING TYPE (Group Booking) ═══ */}
-              {step === 'package' && bookingType === 'group' && (
-                <div>
-                  <h2 className="text-xl font-bold bg-gradient-to-r from-[#0C2340] to-fuchsia-600 bg-clip-text text-transparent mb-1">What kind of gathering is this?</h2>
-                  <p className="text-sm text-gray-500 mb-6">This helps admin know what to call it on the calendar</p>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {GATHERING_TYPES.map((type) => {
-                      const s = GATHERING_STYLE[type];
-                      const Icon = s.icon;
-                      const selected = form.gathering_type === type;
-                      return (
-                        <button
-                          key={type}
-                          type="button"
-                          onClick={() => update({ gathering_type: type })}
-                          className={`relative text-center rounded-2xl border-2 p-6 transition-all duration-300 ${
-                            selected
-                              ? `${s.border} bg-gray-50/80 ring-4 ${s.ring} scale-[1.02] shadow-lg`
-                              : 'border-gray-200/80 bg-white hover:border-gray-300 hover:shadow-md hover:scale-[1.01]'
-                          }`}
-                        >
-                          <div className={`inline-flex items-center justify-center h-10 w-10 rounded-xl bg-gradient-to-br ${s.gradient} text-white mb-2 shadow-sm mx-auto`}>
-                            <Icon className="h-5 w-5" />
-                          </div>
-                          <h3 className="font-bold text-gray-900 text-base">{type}</h3>
-                          {selected && (
-                            <div className="absolute top-3 right-3">
-                              <CheckCircle className={`h-5 w-5 ${s.iconText}`} />
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
               {/* ═══ STEP: PACKAGE ═══ */}
-              {step === 'package' && bookingType !== 'group' && (
+              {step === 'package' && (
                 <div>
                   <h2 className="text-xl font-bold bg-gradient-to-r from-[#0C2340] to-fuchsia-600 bg-clip-text text-transparent mb-1">Choose Your Experience</h2>
-                  <p className="text-sm text-gray-500 mb-6">Select the package that fits your vibe</p>
+                  <p className="text-sm text-gray-500 mb-6">{bookingType === 'group' ? 'Everyone gets the same package. Pick one and tell us how many of you are coming.' : 'Select the package that fits your vibe'}</p>
+                  {bookingType === 'group' && (
+                    <div className="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 border border-emerald-200 dark:border-emerald-700/40 p-4">
+                      <span className="text-3xl" aria-hidden="true">👯</span>
+                      <div className="flex-1 min-w-[10rem]">
+                        <p className="font-bold text-gray-900 dark:text-white">How many of you?</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Working together as one team? <button type="button" onClick={() => navigate('/book/gathering?kind=team')} className="font-bold text-emerald-700 dark:text-emerald-300 underline">Book a team session</button> instead.</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button type="button" aria-label="Fewer people" onClick={() => setGroupSize((g) => Math.max(2, g - 1))} className="h-10 w-10 rounded-xl bg-white dark:bg-slate-800 border border-emerald-200 dark:border-slate-600 font-black text-lg">−</button>
+                        <span className="w-10 text-center text-2xl font-black tabular-nums text-gray-900 dark:text-white">{groupSize}</span>
+                        <button type="button" aria-label="More people" onClick={() => setGroupSize((g) => Math.min(30, g + 1))} className="h-10 w-10 rounded-xl bg-white dark:bg-slate-800 border border-emerald-200 dark:border-slate-600 font-black text-lg">+</button>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {packages.map(p => {
@@ -1045,81 +1018,16 @@ export default function Bookings(): JSX.Element {
                     </div>
                     <div>
                       <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-1.5">
-                        <Phone className="h-4 w-4 text-[#0C2340]" /> Phone {bookingType === 'group' ? '*' : '(optional)'}
+                        <Phone className="h-4 w-4 text-[#0C2340]" /> Phone (optional)
                       </label>
                       <input
                         type="tel"
-                        required={bookingType === 'group'}
                         value={form.phone}
                         onChange={e => update({ phone: e.target.value })}
                         placeholder="+63 917 123 4567"
                         className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-[#0C2340] focus:border-[#0C2340] transition-all duration-300 placeholder:text-gray-300"
                       />
                     </div>
-                    {bookingType === 'group' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                          <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-1.5">
-                            Organization *
-                          </label>
-                          <input
-                            type="text"
-                            required
-                            value={form.organization}
-                            onChange={e => update({ organization: e.target.value })}
-                            placeholder="Company or school name"
-                            className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-[#0C2340] focus:border-[#0C2340] transition-all duration-300 placeholder:text-gray-300"
-                          />
-                        </div>
-                        {/* Right next to Organization — this is the booker's
-                            standing within it, not a separate unrelated
-                            question, so it shouldn't live several fields
-                            away in "Additional information" like it used to. */}
-                        <div>
-                          <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-1.5">
-                            Designation
-                          </label>
-                          <input
-                            type="text"
-                            value={form.designation}
-                            onChange={e => update({ designation: e.target.value })}
-                            placeholder="e.g. Executive Director, Program Officer"
-                            className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-[#0C2340] focus:border-[#0C2340] transition-all duration-300 placeholder:text-gray-300"
-                          />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-1.5">
-                            Facebook Page *
-                          </label>
-                          <input
-                            type="url"
-                            required
-                            value={form.facebook_link}
-                            onChange={e => update({ facebook_link: e.target.value })}
-                            placeholder="https://facebook.com/yourorgpage"
-                            className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-[#0C2340] focus:border-[#0C2340] transition-all duration-300 placeholder:text-gray-300"
-                          />
-                        </div>
-                      </div>
-                    )}
-                    {bookingType === 'group' && (
-                      <div>
-                        <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-1.5">
-                          <Users className="h-4 w-4 text-[#0C2340]" /> Group Size *
-                        </label>
-                        <input
-                          type="number"
-                          required
-                          min="2"
-                          max="50"
-                          value={groupSize}
-                          onChange={e => setGroupSize(parseInt(e.target.value) || 1)}
-                          placeholder="Number of people"
-                          className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-[#0C2340] focus:border-[#0C2340] transition-all duration-300 placeholder:text-gray-300"
-                        />
-                        <p className="text-xs text-gray-500 mt-1">Pricing will be calculated per person (₱{estimate?.totalPrice.toFixed(2)} × {groupSize} = ₱{((estimate?.totalPrice || 0) * groupSize).toFixed(2)})</p>
-                      </div>
-                    )}
                     <div>
                       <PurposeBlockGrid
                         selectedValues={form.purposes}
@@ -1143,7 +1051,7 @@ export default function Bookings(): JSX.Element {
                         only ever meant to feed create_attendance_from_booking(),
                         an admin auto-check-in shortcut that was never wired
                         up client-side) — so they were just extra friction. */}
-                    {bookingType !== 'group' && (
+                    {(
                       <div className="pt-4 border-t border-gray-200">
                         <p className="text-xs text-gray-500 mb-4">Additional information (optional, helps us serve you better)</p>
 
@@ -1374,7 +1282,7 @@ export default function Bookings(): JSX.Element {
                           <Users className="h-5 w-5" />
                         </div>
                         <div>
-                          <p className="font-bold text-gray-900">{form.gathering_type ? `Group ${form.gathering_type}` : 'Group Booking'}</p>
+                          <p className="font-bold text-gray-900">{`${pkg?.name ?? 'Coworking'} · ${groupSize} seats`}</p>
                           <p className="text-xs text-gray-500">{groupSize} {groupSize === 1 ? 'person' : 'people'}{form.organization ? ` · ${form.organization}` : ''}</p>
                         </div>
                       </div>
@@ -1541,7 +1449,7 @@ export default function Bookings(): JSX.Element {
                           <Users className="h-5 w-5" />
                         </div>
                         <div>
-                          <p className="font-bold text-sm text-gray-900">{form.gathering_type ? `Group ${form.gathering_type}` : 'Group Booking'}</p>
+                          <p className="font-bold text-sm text-gray-900">{`${pkg?.name ?? 'Coworking'} · ${groupSize} seats`}</p>
                           <p className="text-[11px] text-gray-400">{groupSize} {groupSize === 1 ? 'person' : 'people'}</p>
                         </div>
                       </div>

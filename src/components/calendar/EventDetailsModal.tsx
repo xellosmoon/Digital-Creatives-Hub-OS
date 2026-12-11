@@ -7,6 +7,7 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import type { CalendarEvent } from '../../types';
 import { getEventCategoryStyle } from '../../lib/eventCategories';
+import { ACCESS_META, accessOf } from '../../lib/gatherings';
 
 interface EventDate {
   date: string;
@@ -121,6 +122,26 @@ export default function EventDetailsModal({ event, onClose, onBookSpace }: Event
 
         {/* ── Scrollable body ─────────────────────────────────────── */}
         <div className="p-6 overflow-y-auto">
+          {/* Who can come — open, exclusive (by invitation) or a team session */}
+          {(() => {
+            const access = accessOf(event);
+            const m = ACCESS_META[access];
+            const line = access === 'open'
+              ? 'Open to everyone. Come through!'
+              : access === 'exclusive'
+                ? 'By invitation. Reach out to the organizer if you’d like to join.'
+                : 'A team working together at the Hub. Say hi if you see them!';
+            return (
+              <div className={`mb-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r ${m.gradient} px-4 py-3 text-white shadow-md`}>
+                <span className="text-2xl" aria-hidden="true">{m.emoji}</span>
+                <div className="min-w-0">
+                  <p className="text-sm font-black uppercase tracking-wider">{m.label}{event.gathering_type && access !== 'team' ? ` · ${event.gathering_type}` : ''}</p>
+                  <p className="text-sm text-white/90">{line}</p>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Title & organizer */}
           <div className="mb-6">
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-1">{event.title}</h1>
@@ -196,7 +217,7 @@ export default function EventDetailsModal({ event, onClose, onBookSpace }: Event
           </div>
 
           {/* ── Registration call-to-action ──────────────────────── */}
-          {event.registration_link && (
+          {event.registration_link && accessOf(event) !== 'team' && (
             <div className="mb-6 p-4 bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800 rounded-lg">
               <h3 className="font-semibold text-primary-900 dark:text-primary-300 mb-2">Registration</h3>
               <p className="text-sm text-primary-700 dark:text-primary-400 mb-3">

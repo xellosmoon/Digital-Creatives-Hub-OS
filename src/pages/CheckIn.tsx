@@ -13,8 +13,8 @@ import { sessionOnDay } from '../lib/eventDates';
 // ══════════════════════════════════════════════════════════════════
 // Check-in kiosk — one question per screen.
 //
-// New visitors:  number → name → "do you run a business?" →
-//                (yes) business name, counted as MSME
+// New visitors:  number → name → "part of a small business?" →
+//                (owner / works for one) business name, counted as MSME
 //                (no)  what describes you → where you work/study
 //                → creative fields → email → gender → age → purpose
 // Returning:     number → "Welcome back!" → purpose   (≈3 taps)
@@ -32,7 +32,9 @@ type Step =
 interface KioskForm {
   mobile: string;
   name: string;
-  ownsBusiness: boolean | null;
+  /** Owns or works for an MSME — either way the business counts as served. */
+  inBusiness: boolean | null;
+  bizRole: 'owner' | 'staff' | null;
   businessName: string;
   sector: string;
   organization: string;
@@ -44,6 +46,8 @@ interface KioskForm {
   purpose: string;
   purposeOther: string;
   eventId: string | null;
+  /** Someone's group booking they're part of ("Juan D.'s group"). */
+  bookingId: string | null;
 }
 
 // What the kiosk may know about a returning visitor (migration 075): enough
@@ -59,15 +63,19 @@ interface ReturningVisitor {
   has_email: boolean;
 }
 
-interface TodayEvent { id: string; title: string; start_time: string; end_time: string }
+interface TodayEvent { id: string; title: string; start_time: string; end_time: string; access: string | null }
+// Today's approved group bookings — first name + last initial only (migration 080).
+interface TodayParty { id: string; host: string; group_size: number; start_time: string; end_time: string; checked_in: number }
 
 const EMPTY_FORM: KioskForm = {
-  mobile: '', name: '', ownsBusiness: null, businessName: '', sector: '',
+  mobile: '', name: '', inBusiness: null, bizRole: null, businessName: '', sector: '',
   organization: '', creativeDomains: [], notCreative: false, email: '',
-  gender: '', age: '', purpose: '', purposeOther: '', eventId: null,
+  gender: '', age: '', purpose: '', purposeOther: '', eventId: null, bookingId: null,
 };
 
 const MSME_SECTOR = 'MSME/Entrepreneur';
+// Saved as the designation, so reports can split owners from staff.
+const BIZ_ROLE_LABEL = { owner: 'Owner', staff: 'Employee' } as const;
 const IDLE_WARN_MS = 45_000;
 const IDLE_GRACE_S = 15;
 const DONE_RESET_S = 7;
@@ -147,7 +155,7 @@ function buildPath(f: KioskForm, hasEvents: boolean, returning: ReturningVisitor
     p.push('welcome');
   } else {
     p.push('name', 'business');
-    if (f.ownsBusiness === false) p.push('sector', 'organization');
+    if (f.inBusiness === false) p.push('sector', 'organization');
     else p.push('business_name');
     p.push('domains', 'email', 'gender', 'age');
   }
@@ -178,6 +186,8 @@ export default function CheckIn(): JSX.Element {
   const [form, setForm] = useState<KioskForm>(EMPTY_FORM);
   const [returning, setReturning] = useState<ReturningVisitor | null>(null);
   const [todayEvents, setTodayEvents] = useState<TodayEvent[]>([]);
+  const [todayParties, setTodayParties] = useState<TodayParty[]>([]);
+  const hasJoinables = todayEvents.length + todayParties.length > 0;
   const [lookingUp, setLookingUp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -206,7 +216,7 @@ export default function CheckIn(): JSX.Element {
     try {
       const { data, error: err } = await supabase
         .from('events')
-        .select('id, title, start_time, end_time, event_dates')
+        .select('*')
         .eq('status', 'published');
       if (err) throw err;
       const today = new Date();
@@ -214,7 +224,7 @@ export default function CheckIn(): JSX.Element {
         (data ?? [])
           .map((ev) => {
             const s = sessionOnDay(ev, today);
-            return s ? { id: ev.id, title: ev.title, start_time: s.start.toISOString(), end_time: s.end.toISOString() } : null;
+            return s ? { id: ev.id, title: ev.title, start_time: s.start.toISOString(), end_time: s.end.toISOString(), access: ev.access ?? null } : null;
           })
           .filter((ev): ev is TodayEvent => ev !== null)
           .sort((a, b) => a.start_time.localeCompare(b.start_time)),
@@ -222,6 +232,10 @@ export default function CheckIn(): JSX.Element {
     } catch (err) {
       console.error("Error fetching today's events:", err);
     }
+    // Group bookings people can say they're part of. Missing RPC (before
+    // migration 080) or a dropped connection just means no group tiles.
+    const { data: parties, error: partyErr } = await supabase.rpc('get_today_parties');
+    if (!partyErr && Array.isArray(parties)) setTodayParties(parties as TodayParty[]);
   }, []);
 
   // Also reload when the phone reconnects or comes back to this tab — if the
@@ -266,7 +280,7 @@ export default function CheckIn(): JSX.Element {
     // Back to the number screen = they may have mistyped it: start clean.
     if (prev === 'mobile') {
       setReturning(null);
-      setForm((f) => ({ ...EMPTY_FORM, eventId: f.eventId }));
+      setForm((f) => ({ ...EMPTY_FORM, eventId: f.eventId, bookingId: f.bookingId }));
     }
     setHistory((h) => h.slice(0, -1));
   };
@@ -275,7 +289,8 @@ export default function CheckIn(): JSX.Element {
   const submit = async (f: KioskForm): Promise<void> => {
     if (submitting) return;
     setSubmitting(true);
-    const owns = f.ownsBusiness === true;
+    const owns = f.inBusiness === true;
+    const role = f.bizRole ?? 'owner';
     // The row's id is this visit's id, so retrying after a dropped
     // connection can never save the same check-in twice: if the first try
     // actually landed, the retry hits a duplicate key (23505) = done.
@@ -287,7 +302,7 @@ export default function CheckIn(): JSX.Element {
         organization: returning
           ? returning.organization || null
           : owns ? f.businessName.trim() : f.organization.trim() || null,
-        designation: returning ? returning.designation || null : owns ? 'Owner' : null,
+        designation: returning ? returning.designation || null : owns ? BIZ_ROLE_LABEL[role] : null,
         creative_domains: returning
           ? (returning.creative_domains.length ? returning.creative_domains : null)
           : f.notCreative ? null : f.creativeDomains,
@@ -299,6 +314,7 @@ export default function CheckIn(): JSX.Element {
         gender: f.gender || null,
         age: f.age ? parseInt(f.age, 10) : null,
         event_id: f.eventId,
+        ...(f.bookingId ? { booking_id: f.bookingId } : {}),
         status: 'pending_entrance',
         privacy_consented: true,
         consent_timestamp: new Date().toISOString(),
@@ -332,7 +348,7 @@ export default function CheckIn(): JSX.Element {
     const next = { ...form, ...patch };
     setForm(next);
     setError('');
-    const path = buildPath(next, todayEvents.length > 0, returning);
+    const path = buildPath(next, hasJoinables, returning);
     const i = path.indexOf(step);
     const target = i >= 0 ? path[i + 1] : path[0];
     if (target) goTo(target);
@@ -461,7 +477,7 @@ export default function CheckIn(): JSX.Element {
   }, [step, doneLeft, resetKiosk]);
 
   // ── Progress ──────────────────────────────────────────────────
-  const path = buildPath(form, todayEvents.length > 0, returning);
+  const path = buildPath(form, hasJoinables, returning);
   const idx = path.indexOf(step);
   const progress = step === 'done' ? 1 : idx < 0 ? 0 : idx / path.length;
   const showProgress = step !== 'privacy' && step !== 'done';
@@ -469,7 +485,7 @@ export default function CheckIn(): JSX.Element {
     progress >= 0.8 ? 'Almost done! 🏁' : progress >= 0.5 ? "Halfway there! You're doing great ✨" : null;
 
   const name1 = firstName(returning?.full_name || form.name);
-  const domainSubject = form.ownsBusiness && form.businessName.trim() ? form.businessName.trim() : 'your work';
+  const domainSubject = form.inBusiness && form.businessName.trim() ? form.businessName.trim() : 'your work';
 
   // ══════════════════════════════════════════════════════════════
   // Screens
@@ -600,7 +616,7 @@ export default function CheckIn(): JSX.Element {
                 We never share your data with third parties for commercial purposes. You can ask the Hub Secretariat to see, correct or delete it anytime.
               </p>
             </div>
-            {nextButton(() => { burst(undefined, true); goTo(todayEvents.length > 0 ? 'event' : 'mobile'); }, "I agree, let's go!", '🚀')}
+            {nextButton(() => { burst(undefined, true); goTo(hasJoinables ? 'event' : 'mobile'); }, "I agree, let's go!", '🚀')}
             <p className="text-center text-[11px] text-slate-400 dark:text-white/40 mt-2">
               Tapping the button means you consent to the collection and use of your data as described above.
             </p>
@@ -611,19 +627,27 @@ export default function CheckIn(): JSX.Element {
       case 'event':
         return (
           <div>
-            {header('🎤', 'Here for an event today?', 'Tap one')}
+            {header('🤝', 'Joining someone today?', 'Tap the event or group you’re with')}
             <div className="grid gap-3">
               {todayEvents.map((ev, i) =>
                 tile({
-                  key: ev.id, emoji: '🎟️', label: ev.title, color: i + 3,
-                  sub: `${format(new Date(ev.start_time), 'h:mm a')} – ${format(new Date(ev.end_time), 'h:mm a')}`,
+                  key: ev.id, emoji: ev.access === 'team' ? '🧑‍💻' : ev.access === 'exclusive' ? '💌' : '🎟️', label: ev.title, color: i + 3,
+                  sub: `${ev.access === 'team' ? 'Team session · ' : ''}${format(new Date(ev.start_time), 'h:mm a')} – ${format(new Date(ev.end_time), 'h:mm a')}`,
                   selected: form.eventId === ev.id,
-                  onPick: (e) => { burst(e); advance({ eventId: ev.id }); },
+                  onPick: (e) => { burst(e); advance({ eventId: ev.id, bookingId: null }); },
+                }),
+              )}
+              {todayParties.map((p, i) =>
+                tile({
+                  key: p.id, emoji: '👯', label: `${p.host}’s group`, color: i + todayEvents.length + 3,
+                  sub: `${p.group_size} ${p.group_size === 1 ? 'seat' : 'seats'} · ${format(new Date(p.start_time), 'h:mm a')} – ${format(new Date(p.end_time), 'h:mm a')}${p.checked_in > 0 ? ` · ${p.checked_in} here already` : ''}`,
+                  selected: form.bookingId === p.id,
+                  onPick: (e) => { burst(e); advance({ bookingId: p.id, eventId: null }); },
                 }),
               )}
               {tile({
-                key: 'none', emoji: '🚶', label: 'Nope, just visiting', color: 1,
-                selected: false, onPick: (e) => { burst(e); advance({ eventId: null }); },
+                key: 'none', emoji: '🚶', label: 'Nope, just me', color: 1,
+                selected: false, onPick: (e) => { burst(e); advance({ eventId: null, bookingId: null }); },
               })}
             </div>
           </div>
@@ -720,44 +744,60 @@ export default function CheckIn(): JSX.Element {
         );
       }
 
-      // ── Business owner? ──────────────────────────────────────
-      case 'business':
+      // ── Part of a small business? ────────────────────────────
+      case 'business': {
+        const choices = [
+          {
+            role: 'owner' as const, emoji: '🙌', bg: '🏪', title: 'I own one',
+            sub: 'Owner, co-owner, partner or proprietor',
+            cls: 'from-amber-400 via-orange-500 to-pink-500 shadow-orange-500/30',
+          },
+          {
+            role: 'staff' as const, emoji: '🤝', bg: '🧑‍🍳', title: 'I work for one',
+            sub: 'Employee, staff, crew, helper, part-timer or family helping out',
+            cls: 'from-emerald-400 via-teal-500 to-cyan-600 shadow-teal-500/30',
+          },
+          {
+            role: null, emoji: '👋', bg: '🙋', title: 'Neither',
+            sub: "Student, freelancer, government or big-company employee…",
+            cls: 'from-sky-400 via-indigo-500 to-violet-600 shadow-indigo-500/30',
+          },
+        ];
         return (
           <div>
-            {header('🏪', `${name1 ? `${name1}, do` : 'Do'} you own or run a business?`, 'Any size: sari-sari store, online shop, studio, food stall, anything!')}
-            <div className="grid gap-4">
-              <button
-                type="button"
-                onClick={(e) => { burst(e, true); advance({ ownsBusiness: true }); }}
-                className="k-pop group relative overflow-hidden rounded-3xl p-6 text-left bg-gradient-to-br from-amber-400 via-orange-500 to-pink-500 text-white shadow-xl shadow-orange-500/30 hover:-translate-y-1 hover:shadow-2xl active:scale-95 transition-all"
-              >
-                <span className="absolute -right-4 -bottom-6 text-8xl opacity-25 group-hover:scale-110 group-hover:-rotate-12 transition-transform duration-500" aria-hidden="true">🏪</span>
-                <span className="block text-4xl mb-2" aria-hidden="true">🙌</span>
-                <span className="block text-2xl font-extrabold">Yes, I do!</span>
-                <span className="block text-sm text-white/85">I own, co-own or run a business</span>
-              </button>
-              <button
-                type="button"
-                onClick={(e) => { burst(e); advance({ ownsBusiness: false }); }}
-                className="k-pop group relative overflow-hidden rounded-3xl p-6 text-left bg-gradient-to-br from-sky-400 via-indigo-500 to-violet-600 text-white shadow-xl shadow-indigo-500/30 hover:-translate-y-1 hover:shadow-2xl active:scale-95 transition-all"
-                style={{ animationDelay: '80ms' }}
-              >
-                <span className="absolute -right-4 -bottom-6 text-8xl opacity-25 group-hover:scale-110 group-hover:rotate-12 transition-transform duration-500" aria-hidden="true">🙋</span>
-                <span className="block text-4xl mb-2" aria-hidden="true">👋</span>
-                <span className="block text-2xl font-extrabold">Not right now</span>
-                <span className="block text-sm text-white/85">I'm a student, employee, freelancer…</span>
-              </button>
+            {header('🏪', `${name1 ? `${name1}, are` : 'Are'} you part of a small business?`, 'Sari-sari store, online shop, studio, food stall, carinderia… owners and workers both count!')}
+            <div className="grid gap-3">
+              {choices.map((c, i) => (
+                <button
+                  key={c.title}
+                  type="button"
+                  onClick={(e) => { burst(e, c.role !== null); advance({ inBusiness: c.role !== null, bizRole: c.role }); }}
+                  className={`k-pop group relative overflow-hidden rounded-3xl px-6 py-5 text-left bg-gradient-to-br ${c.cls} text-white shadow-xl hover:-translate-y-1 hover:shadow-2xl active:scale-95 transition-all`}
+                  style={{ animationDelay: `${i * 80}ms` }}
+                >
+                  <span className="absolute -right-4 -bottom-6 text-8xl opacity-25 group-hover:scale-110 group-hover:-rotate-12 transition-transform duration-500" aria-hidden="true">{c.bg}</span>
+                  <span className="flex items-center gap-3">
+                    <span className="text-4xl" aria-hidden="true">{c.emoji}</span>
+                    <span>
+                      <span className="block text-2xl font-extrabold">{c.title}</span>
+                      <span className="block text-sm text-white/85">{c.sub}</span>
+                    </span>
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
         );
+      }
 
       // ── Business name (MSME) ─────────────────────────────────
       case 'business_name': {
-        const go = (): void => (form.businessName.trim().length < 2 ? fail("What's your business called? 🏪") : advance());
+        const staff = form.bizRole === 'staff';
+        const go = (): void => (form.businessName.trim().length < 2 ? fail(staff ? 'Which business do you work for? 🏪' : "What's your business called? 🏪") : advance());
         const shown = form.businessName.trim() || 'Your Business';
         return (
           <div>
-            {header('✨', "What's your business called?", 'Your shop, brand or company name')}
+            {header('✨', staff ? 'Which business do you work for?' : "What's your business called?", 'The shop, brand or company name')}
             {/* Live storefront sign */}
             <div className="mx-auto max-w-sm mb-5" aria-hidden="true">
               <div className="h-7 rounded-t-2xl k-awning shadow-md" />
@@ -771,7 +811,7 @@ export default function CheckIn(): JSX.Element {
             {bigInput({ value: form.businessName, onChange: (v) => update({ businessName: v }), placeholder: 'Tindahan ni Juan', onEnter: go, autoCapitalize: 'words' })}
             <p className="mt-3 text-center">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-200 text-xs font-bold">
-                🏆 You'll be counted as an MSME
+                🏆 {staff ? 'This business gets counted as an MSME served' : "You'll be counted as an MSME"}
               </span>
             </p>
             {errorLine}
@@ -950,7 +990,7 @@ export default function CheckIn(): JSX.Element {
 
       // ── Done ─────────────────────────────────────────────────
       case 'done': {
-        const isMsme = !returning && form.ownsBusiness && form.businessName.trim();
+        const isMsme = !returning && form.inBusiness && form.businessName.trim();
         return (
           <div className="text-center py-2">
             <div className="relative mx-auto mb-5 h-28 w-28">
