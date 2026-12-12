@@ -122,3 +122,21 @@ export function prettyTime(t: string): string {
   const hh = h % 12 === 0 ? 12 : h % 12;
   return `${hh}:${String(m || 0).padStart(2, '0')} ${ampm}`;
 }
+
+/**
+ * Card color for an event block on the calendars. Exclusive and team
+ * sessions keep their own colors; open events are colored by category so
+ * a month of mostly-open events doesn't turn one flat green.
+ */
+const OPEN_CARD_BY_CATEGORY: Record<string, string> = {
+  tech_dev: 'from-cyan-500 via-sky-500 to-blue-600',
+  workshops: 'from-orange-500 via-amber-500 to-red-500',
+  community: 'from-emerald-400 via-teal-500 to-cyan-500',
+  other: 'from-indigo-500 via-violet-500 to-purple-600',
+};
+
+export function cardGradient(ev: { access?: string | null; category?: string | null }): string {
+  const access = accessOf(ev);
+  if (access !== 'open') return ACCESS_META[access].gradient;
+  return OPEN_CARD_BY_CATEGORY[ev.category ?? ''] ?? OPEN_CARD_BY_CATEGORY.other;
+}

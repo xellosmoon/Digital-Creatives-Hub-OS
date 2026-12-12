@@ -1,8 +1,19 @@
-import { Calendar as CalendarIcon, Star, AlertTriangle, Wrench } from 'lucide-react';
+import { AlertTriangle, Wrench } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import PublicCalendar from '../components/calendar/PublicCalendar';
 import BestTimeToVisit from '../components/calendar/BestTimeToVisit';
 import LivePulse from '../components/hub/LivePulse';
+import { cardGradient } from '../lib/gatherings';
+
+const LEGEND_CARDS = [
+  { label: 'Tech & Dev', emoji: '🎉', category: 'tech_dev', access: 'open' },
+  { label: 'Workshops', emoji: '🎉', category: 'workshops', access: 'open' },
+  { label: 'Community', emoji: '🎉', category: 'community', access: 'open' },
+  { label: 'Other events', emoji: '🎉', category: 'other', access: 'open' },
+  { label: 'Exclusive (by invitation)', emoji: '💌', category: null, access: 'exclusive' },
+  { label: 'Team session', emoji: '🧑‍💻', category: null, access: 'team' },
+  { label: 'Featured', emoji: '⭐', category: 'other', access: 'open' },
+];
 
 export default function Calendar(): JSX.Element {
   return (
@@ -47,31 +58,13 @@ export default function Calendar(): JSX.Element {
           <span className="inline-block w-4 h-3 rounded bg-purple-100 border border-purple-300" />
           <Wrench className="w-3.5 h-3.5" /> Bundle Package
         </div>
-        {/* Tech & Dev */}
-        <div className="flex items-center gap-2">
-          <span className="inline-block w-4 h-3 rounded bg-cyan-100 border border-cyan-300" />
-          <CalendarIcon className="w-3.5 h-3.5 text-cyan-700" /> Tech & Dev
-        </div>
-        {/* Workshops (Events) */}
-        <div className="flex items-center gap-2">
-          <span className="inline-block w-4 h-3 rounded bg-amber-100 border border-amber-300" />
-          <CalendarIcon className="w-3.5 h-3.5 text-amber-700" /> Workshops
-        </div>
-        {/* Community */}
-        <div className="flex items-center gap-2">
-          <span className="inline-block w-4 h-3 rounded bg-emerald-100 border border-emerald-300" />
-          <CalendarIcon className="w-3.5 h-3.5 text-emerald-700" /> Community
-        </div>
-        {/* Other Events */}
-        <div className="flex items-center gap-2">
-          <span className="inline-block w-4 h-3 rounded bg-blue-100 border border-blue-300" />
-          <CalendarIcon className="w-3.5 h-3.5 text-blue-700" /> Other Events
-        </div>
-        {/* Featured */}
-        <div className="flex items-center gap-2">
-          <span className="inline-block w-4 h-3 rounded bg-amber-100 border border-amber-300" />
-          <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> Featured
-        </div>
+        {/* Event cards — same colors the calendar uses (cardGradient) */}
+        {LEGEND_CARDS.map((c) => (
+          <div key={c.label} className="flex items-center gap-2">
+            <span className={`inline-flex items-center justify-center w-6 h-4 rounded-md bg-gradient-to-br ${cardGradient(c)} text-[9px] shadow-sm`} aria-hidden="true">{c.emoji}</span>
+            {c.label}
+          </div>
+        ))}
       </div>
 
       <BestTimeToVisit />

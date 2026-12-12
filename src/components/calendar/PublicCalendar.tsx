@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import {
   format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
-  isSameMonth, isSameDay, isAfter, startOfDay, eachDayOfInterval,
+  isSameMonth, isSameDay, isAfter, startOfDay, eachDayOfInterval, addDays,
 } from 'date-fns';
 import {
-  ChevronLeft, ChevronRight, Plus, Users, Wrench, AlertTriangle, Calendar,
-  BookOpen, Sparkles, CalendarClock, History,
+  ChevronLeft, ChevronRight, Plus, Users, Wrench, AlertTriangle,
+  CalendarClock, History,
 } from 'lucide-react';
 
 interface EventDate {
@@ -16,8 +16,9 @@ interface EventDate {
 import { supabase } from '../../lib/supabase';
 import { useEvents } from '../../lib/useEvents';
 import { useNextFeaturedEvent } from '../../lib/useNextFeaturedEvent';
-import { normalizeEventCategory, getEventCategoryLabel, getEventCategoryStyle } from '../../lib/eventCategories';
-import { ACCESS_META, accessOf } from '../../lib/gatherings';
+import { normalizeEventCategory, getEventCategoryLabel } from '../../lib/eventCategories';
+import { ACCESS_META, accessOf, cardGradient, prettyTime, slotsOf, type HubSpace } from '../../lib/gatherings';
+import PublicWeekBoard, { type DaySeats } from './PublicWeekBoard';
 import type { CalendarEvent } from '../../types';
 import type { DailyOccupancy, HubCapacityConfig } from '../../types/hub';
 import QuickBookingModal from './QuickBookingModal';
@@ -83,6 +84,35 @@ export default function PublicCalendar(): JSX.Element {
 
   // New UI states
   const [activeFilter, setActiveFilter] = useState('All');
+
+  // Month grid (default) or the Week board — spaces × days.
+  const [view, setView] = useState<'month' | 'week'>('month');
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  const [spaces, setSpaces] = useState<HubSpace[]>([]);
+  useEffect(() => {
+    supabase.from('hub_spaces').select('*').eq('is_active', true).order('sort_order')
+      .then(({ data, error }) => { if (!error) setSpaces((data ?? []) as HubSpace[]); });
+  }, []);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+
+  // Data is loaded for the month grid around currentDate (startOfWeek of
+  // the 1st → endOfWeek of the last day). Only reload when the chosen
+  // week falls outside it.
+  const showWeek = (start: Date): void => {
+    setWeekStart(start);
+    const gridStart = startOfWeek(startOfMonth(currentDate));
+    const gridEnd = endOfWeek(endOfMonth(currentDate));
+    if (start < gridStart || addDays(start, 6) > gridEnd) setCurrentDate(start);
+  };
+  const switchView = (v: 'month' | 'week'): void => {
+    if (v === 'week') {
+      const today = new Date();
+      showWeek(isSameMonth(today, currentDate) ? startOfWeek(today) : startOfWeek(startOfMonth(currentDate)));
+    } else if (!isSameMonth(weekStart, currentDate)) {
+      setCurrentDate(weekStart);
+    }
+    setView(v);
+  };
 
   // The next upcoming featured event, shown as a hero banner above the
   // grid — independent of whichever month happens to be on screen.
@@ -245,6 +275,20 @@ export default function PublicCalendar(): JSX.Element {
     setCurrentDate(newDate);
   };
 
+  /** Same rule the month chips use for the category filter bar. */
+  const eventVisible = (ev: CalendarEvent): boolean => {
+    const isTeam = accessOf(ev) === 'team';
+    return activeFilter === 'All'
+      || (activeFilter === 'Team sessions' ? isTeam : !isTeam && activeFilter === getEventCategoryLabel(normalizeEventCategory(ev.category)));
+  };
+
+  /** Seats still free for coworking that day (what the month bars show). */
+  const seatsFor = (day: Date): DaySeats => {
+    const s = getDaySummary(day);
+    const used = Math.max(s.bookedSeats, isSameDay(day, new Date()) ? s.activeCheckIns : 0);
+    return { free: Math.max(0, s.totalSeats - used), total: s.totalSeats, blocked: s.workshopQ2 && s.workshopQ4 };
+  };
+
   // ── Event chip click → open Event Details modal ──────────────────
   const handleEventClick = (ev: CalendarEvent): void => {
     setSelectedEvent(ev);
@@ -254,6 +298,9 @@ export default function PublicCalendar(): JSX.Element {
   // ── JSX ──────────────────────────────────────────────────────────
   return (
     <div>
+      <style>{`.cal-card { animation: cal-card .35s cubic-bezier(.2,.9,.3,1.5) backwards; }
+@keyframes cal-card { from { opacity: 0; transform: scale(.85); } }
+@media (prefers-reduced-motion: reduce) { .cal-card { animation: none !important; } }`}</style>
       {spotlightEvent && (
         <EventSpotlight event={spotlightEvent} onSelect={() => handleEventClick(spotlightEvent)} />
       )}
@@ -261,18 +308,28 @@ export default function PublicCalendar(): JSX.Element {
       <div className="bg-white dark:bg-slate-800 rounded-lg shadow">
         {/* Calendar Header */}
         <div className="px-6 py-4 border-b border-gray-200 dark:border-slate-700">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-              {format(currentDate, 'MMMM yyyy')}
+              {view === 'week'
+                ? `${format(weekDays[0], 'MMM d')} – ${format(weekDays[6], isSameMonth(weekDays[0], weekDays[6]) ? 'd, yyyy' : 'MMM d, yyyy')}`
+                : format(currentDate, 'MMMM yyyy')}
             </h2>
-            <div className="flex space-x-2">
-              <button onClick={() => navigateMonth('prev')} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-md">
+            <div className="flex items-center space-x-2">
+              <div className="mr-2 inline-flex rounded-full bg-slate-100 dark:bg-slate-700 p-1" role="group" aria-label="Calendar view">
+                {(['month', 'week'] as const).map((v) => (
+                  <button key={v} type="button" onClick={() => switchView(v)} aria-pressed={view === v}
+                    className={`px-3.5 py-1 rounded-full text-sm font-bold capitalize transition-all ${view === v ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>
+                    {v}
+                  </button>
+                ))}
+              </div>
+              <button onClick={() => (view === 'week' ? showWeek(addDays(weekStart, -7)) : navigateMonth('prev'))} aria-label={view === 'week' ? 'Previous week' : 'Previous month'} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-md">
                 <ChevronLeft className="h-5 w-5 text-gray-600 dark:text-gray-300" />
               </button>
-              <button onClick={() => setCurrentDate(new Date())} className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300">
+              <button onClick={() => { setCurrentDate(new Date()); setWeekStart(startOfWeek(new Date())); }} className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300">
                 Today
               </button>
-              <button onClick={() => navigateMonth('next')} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-md">
+              <button onClick={() => (view === 'week' ? showWeek(addDays(weekStart, 7)) : navigateMonth('next'))} aria-label={view === 'week' ? 'Next week' : 'Next month'} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-md">
                 <ChevronRight className="h-5 w-5 text-gray-600 dark:text-gray-300" />
               </button>
             </div>
@@ -305,6 +362,16 @@ export default function PublicCalendar(): JSX.Element {
             <div className="flex justify-center py-12">
               <BrandedLoader size="md" />
             </div>
+          ) : view === 'week' ? (
+            <PublicWeekBoard
+              days={weekDays}
+              events={events}
+              spaces={spaces}
+              seatsFor={seatsFor}
+              isVisible={eventVisible}
+              onEvent={handleEventClick}
+              onDay={(day) => { setSelectedDate(day); setShowTimelineModal(true); }}
+            />
           ) : (
             <>
               {/* Day Headers */}
@@ -460,70 +527,41 @@ export default function PublicCalendar(): JSX.Element {
                         );
                       })()}
 
-                      {/* Category color hints (small dots) */}
+                      {/* Event cards — same look as the Week board: gradient by
+                          who can come (open / exclusive / team), time on top,
+                          emoji + title below. Phones get just the emoji. */}
                       {dayEvents.length > 0 && (
-                        <div className="mt-2 flex items-center gap-1">
-                          {Array.from(new Set(dayEvents.map(ev => normalizeEventCategory(ev.category))))
-                            .slice(0, 4)
-                            .map(cat => (
-                              <div
-                                key={cat}
-                                className={`w-2 h-2 rounded-full ${getEventCategoryStyle(cat).dot}`}
-                                title={getEventCategoryLabel(cat)}
-                              />
-                            ))}
-                          {dayEvents.length > 4 && (
-                            <span className="text-[10px] text-gray-500 dark:text-gray-400">+{dayEvents.length - 4}</span>
-                          )}
+                        <div className="mt-2 space-y-1">
+                          {dayEvents.slice(0, 3).map((ev, i) => {
+                            const access = accessOf(ev);
+                            const m = ACCESS_META[access];
+                            const slot = slotsOf(ev).find((sl) => sl.date === format(day, 'yyyy-MM-dd'));
+                            return (
+                              <button
+                                key={ev.id}
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); handleEventClick(ev); }}
+                                title={`${ev.title} · ${m.label}`}
+                                className={`cal-card block w-full min-w-0 text-left rounded-lg bg-gradient-to-br ${cardGradient(ev)} text-white shadow-sm px-1.5 py-1 hover:scale-[1.04] hover:shadow-md hover:z-10 relative transition-all duration-200 ${eventVisible(ev) ? '' : 'opacity-20 pointer-events-none'}`}
+                                style={{ animationDelay: `${i * 70}ms` }}
+                              >
+                                {slot && (
+                                  <span className="hidden sm:block text-[10px] font-bold opacity-90 leading-tight truncate">
+                                    {prettyTime(slot.start_time)}–{prettyTime(slot.end_time)}
+                                  </span>
+                                )}
+                                <span className="block text-[11px] font-black leading-tight sm:line-clamp-2">
+                                  <span aria-hidden="true">{ev.is_featured ? '⭐' : m.emoji}</span>
+                                  <span className="hidden sm:inline"> {ev.title}</span>
+                                </span>
+                              </button>
+                            );
+                          })}
                         </div>
                       )}
 
                       {/* Day content - horizontal badge row */}
                       <div className="mt-2 flex flex-row items-center gap-1.5 flex-wrap">
-                        {/* ── Event badges with text ── */}
-                        {dayEvents.slice(0, 3).map(ev => {
-                          const category = normalizeEventCategory(ev.category);
-                          const categoryLabel = getEventCategoryLabel(category);
-                          const access = accessOf(ev);
-                          const isTeam = access === 'team';
-                          // Team sessions get their own look so a busy Hub
-                          // reads at a glance: "people are here working".
-                          const style = isTeam
-                            ? { chip: 'bg-gradient-to-r from-sky-50 to-indigo-50 border-sky-200 dark:from-sky-500/15 dark:to-indigo-500/15 dark:border-sky-400/30', text: 'text-sky-800 dark:text-sky-200' }
-                            : getEventCategoryStyle(category);
-                          const isVisible = activeFilter === 'All'
-                            || (activeFilter === 'Team sessions' ? isTeam : !isTeam && activeFilter === categoryLabel);
-                          const visibilityClass = isVisible ? 'opacity-100 scale-100' : 'opacity-20 scale-95 pointer-events-none';
-
-                          return (
-                            <div
-                              key={ev.id}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleEventClick(ev);
-                              }}
-                              className={`flex items-center gap-1.5 px-2 py-1 rounded-full border min-w-0 max-w-full ${style.chip} hover:scale-105 hover:shadow-sm transition-all duration-300 ease-out cursor-pointer ${visibilityClass}`}
-                              title={`${ev.title}${access !== 'open' ? ` · ${ACCESS_META[access].label}` : ''}`}
-                            >
-                              {isTeam ? (
-                                <span className="text-sm leading-none flex-shrink-0" aria-hidden="true">🧑‍💻</span>
-                              ) : category === 'workshops' ? (
-                                <BookOpen className={`w-4 h-4 flex-shrink-0 ${style.text}`} style={{ display: 'block' }} />
-                              ) : ev.is_featured ? (
-                                <Sparkles className={`w-4 h-4 flex-shrink-0 ${style.text}`} style={{ display: 'block' }} />
-                              ) : (
-                                <Calendar className={`w-4 h-4 flex-shrink-0 ${style.text}`} style={{ display: 'block' }} />
-                              )}
-                              <span className={`text-xs font-medium ${style.text} truncate min-w-0`}>
-                                {ev.title}
-                              </span>
-                              {access === 'exclusive' && (
-                                <span className="flex-shrink-0 text-[11px] leading-none" title="Exclusive · by invitation" aria-label="Exclusive">💌</span>
-                              )}
-                            </div>
-                          );
-                        })}
-
                         {/* ── Overflow counter ── */}
                         {dayEvents.length > 3 && (
                           <div className={`flex items-center justify-center px-2 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600 transition-all duration-300 ${activeFilter !== 'All' ? 'opacity-20 scale-95 pointer-events-none' : 'opacity-100 scale-100'}`}>

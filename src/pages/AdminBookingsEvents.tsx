@@ -17,7 +17,7 @@ import type { DecisionReason } from '../lib/decisionReasons';
 import type { AdminBookingRow } from '../types/hub';
 import type { CalendarEvent } from '../types';
 import {
-  ACCESS_META, SPACE_COLORS, accessOf, prettyTime, slotsOf, slotsOverlap, spaceColor, spacesClash,
+  ACCESS_META, SPACE_COLORS, accessOf, cardGradient, prettyTime, slotsOf, slotsOverlap, spaceColor, spacesClash,
   type DateSlot, type GatheringAccess, type HubSpace,
 } from '../lib/gatherings';
 import BookingApprovalCard from '../components/admin/BookingApprovalCard';
@@ -474,7 +474,7 @@ function RowCells({ row, days, items, clashes, onOpen }: {
               const clash = clashes.has(`${p.ev.id}|${p.slot.date}`);
               return (
                 <button key={p.ev.id} type="button" onClick={() => onOpen(p.ev)}
-                  className={`abe-pop block w-full text-left rounded-xl px-2 py-1.5 bg-gradient-to-br ${m.gradient} text-white shadow-sm hover:scale-[1.03] hover:shadow-md transition-transform ${clash ? 'ring-2 ring-offset-1 ring-rose-500 dark:ring-offset-slate-800' : ''}`}
+                  className={`abe-pop block w-full text-left rounded-xl px-2 py-1.5 bg-gradient-to-br ${cardGradient(p.ev)} text-white shadow-sm hover:scale-[1.03] hover:shadow-md transition-transform ${clash ? 'ring-2 ring-offset-1 ring-rose-500 dark:ring-offset-slate-800' : ''}`}
                   title={`${p.ev.title} · ${m.label}${clash ? ' · overlaps another booking' : ''}`}>
                   <span className="block text-[10px] font-bold opacity-90">{clash && '⚠️ '}{prettyTime(p.slot.start_time)}–{prettyTime(p.slot.end_time)}</span>
                   <span className="block text-xs font-black leading-tight line-clamp-2">{m.emoji} {p.ev.title}</span>
