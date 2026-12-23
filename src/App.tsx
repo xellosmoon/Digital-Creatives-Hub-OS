@@ -30,6 +30,8 @@ const BookGathering = lazy(() => import('./pages/BookGathering'));
 const CheckIn = lazy(() => import('./pages/CheckIn'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const AboutUs = lazy(() => import('./pages/AboutUs'));
+const Opportunities = lazy(() => import('./pages/Opportunities'));
+const AdminOpportunities = lazy(() => import('./pages/AdminOpportunities'));
 const TeamManagement = lazy(() => import('./pages/TeamManagement'));
 const GalleryManagement = lazy(() => import('./pages/GalleryManagement'));
 
@@ -86,6 +88,7 @@ function App(): JSX.Element {
             <Route path="/gadgets" element={<Layout session={session}><Gadgets /></Layout>} />
             <Route path="/propose-event" element={<Navigate to="/book/gathering" replace />} />
             <Route path="/about" element={<Layout session={session}><AboutUs /></Layout>} />
+            <Route path="/opportunities" element={<Layout session={session}><Opportunities /></Layout>} />
 
             {/* Protected Routes */}
             <Route
@@ -214,6 +217,16 @@ function App(): JSX.Element {
                 <Layout session={session}>
                   <ProtectedRoute session={session} requireAdmin>
                     <GalleryManagement />
+                  </ProtectedRoute>
+                </Layout>
+              }
+            />
+            <Route
+              path="/admin/opportunities"
+              element={
+                <Layout session={session}>
+                  <ProtectedRoute session={session} requireAdmin>
+                    <AdminOpportunities />
                   </ProtectedRoute>
                 </Layout>
               }

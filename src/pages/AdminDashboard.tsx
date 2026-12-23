@@ -3,7 +3,7 @@ import {
   Bell, Filter, RefreshCw, BarChart3, Download, CalendarDays,
   Package, Armchair, Users, UserPlus, Zap, Activity, Clock,
   CheckCircle, X, LogOut, Timer, Building2,
-  CreditCard, XCircle, Calendar, Image, AlertTriangle, Sparkles
+  CreditCard, XCircle, Calendar, Image, AlertTriangle, Sparkles, Briefcase
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -587,7 +587,7 @@ export default function AdminDashboard(): JSX.Element {
       </div>
 
       {/* Management Navigation Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4 mb-8">
+      <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-4 mb-8">
         <Link to="/admin/bookings" className="relative flex flex-col items-center justify-center p-6 bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm hover:shadow-md hover:border-primary-200 dark:hover:border-primary-700 transition-all group">
           {pendingCounts.bookings > 0 && (
             <span className="absolute top-3 right-3 min-w-[20px] h-5 px-1.5 bg-red-500 rounded-full text-white text-xs font-bold flex items-center justify-center">
@@ -633,6 +633,12 @@ export default function AdminDashboard(): JSX.Element {
             <Image className="h-6 w-6 text-pink-600 dark:text-pink-400" />
           </div>
           <span className="text-sm font-bold text-gray-700 dark:text-gray-300">Gallery</span>
+        </Link>
+        <Link to="/admin/opportunities" className="flex flex-col items-center justify-center p-6 bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm hover:shadow-md hover:border-primary-200 dark:hover:border-primary-700 transition-all group">
+          <div className="p-3 bg-teal-50 dark:bg-teal-900/30 rounded-xl group-hover:bg-teal-100 dark:group-hover:bg-teal-900/50 transition-colors mb-3">
+            <Briefcase className="h-6 w-6 text-teal-600 dark:text-teal-400" />
+          </div>
+          <span className="text-sm font-bold text-gray-700 dark:text-gray-300">Opportunities</span>
         </Link>
         <Link to="/admin/analytics" className="flex flex-col items-center justify-center p-6 bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm hover:shadow-md hover:border-primary-200 dark:hover:border-primary-700 transition-all group">
           <div className="p-3 bg-rose-50 dark:bg-rose-900/30 rounded-xl group-hover:bg-rose-100 dark:group-hover:bg-rose-900/50 transition-colors mb-3">

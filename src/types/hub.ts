@@ -1,5 +1,5 @@
 // ============================================================
-// DCIH Hub Capacity & Packages – TypeScript Interfaces
+// Digital Creatives Hub Capacity & Packages – TypeScript Interfaces
 // ============================================================
 
 export type PackageBillingMode = 'hourly' | 'daily' | 'hourly_or_daily';

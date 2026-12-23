@@ -348,7 +348,7 @@ function UnitSheet({ item, label, asset, state, upcoming, onClose, onRefresh }: 
 }
 
 function AddUnitModal({ asset, existing, onClose, onDone }: { asset: Asset; existing: Item[]; onClose: () => void; onDone: () => void }): JSX.Element {
-  const prefix = `DCIH-${asset.slug.split('-').map((w) => w[0]).join('').toUpperCase() || 'UNIT'}`;
+  const prefix = `DCH-${asset.slug.split('-').map((w) => w[0]).join('').toUpperCase() || 'UNIT'}`;
   const [tag, setTag] = useState(() => suggestNextTag(existing.map((i) => i.asset_tag), prefix));
   const [serial, setSerial] = useState('');
   const [notes, setNotes] = useState('');
@@ -361,7 +361,7 @@ function AddUnitModal({ asset, existing, onClose, onDone }: { asset: Asset; exis
     try {
       const { error } = await supabase.from('items').insert({
         asset_id: asset.id, asset_tag: tag.trim(), serial_number: serial.trim() || null,
-        condition_notes: notes.trim() || null, status: 'available', current_location: 'DCIH Storage',
+        condition_notes: notes.trim() || null, status: 'available', current_location: 'Hub Storage',
       });
       if (error) throw error;
       await syncUnitCount(asset.id);

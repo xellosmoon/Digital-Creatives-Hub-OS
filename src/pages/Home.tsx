@@ -12,6 +12,7 @@ import type { HubZone } from '../types/hub';
 import EventCards from '../components/home/EventCards';
 import HubGalleryMarquee from '../components/home/HubGalleryMarquee';
 import HubPulseStats from '../components/home/HubPulseStats';
+import OpportunitiesBand from '../components/home/OpportunitiesBand';
 import LivePulse from '../components/hub/LivePulse';
 import Reveal from '../components/shared/Reveal';
 import AnimatedNumber from '../components/shared/AnimatedNumber';
@@ -364,6 +365,9 @@ export default function Home(): JSX.Element {
       </div>
         ) : null}
       />
+
+      {/* Opportunities teaser (job, freelance and training sites) */}
+      <OpportunitiesBand />
 
       {/* Features Section */}
       <div className="py-20 bg-gradient-to-br from-[#0C2340]/[0.03] via-white to-[#F59E0B]/[0.05] dark:from-[#0C2340] dark:via-slate-900 dark:to-[#0C2340]/40">

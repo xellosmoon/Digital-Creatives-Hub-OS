@@ -1,5 +1,5 @@
 // ============================================================
-// DCIH Pricing Engine – Tiered, Location-Aware Rate Calculator
+// Digital Creatives Hub Pricing Engine – Tiered, Location-Aware Rate Calculator
 // ============================================================
 import { differenceInMinutes } from 'date-fns';
 import type { PricingTier, BorrowLocation, Asset, PriceEstimate } from '../types/gadgets';

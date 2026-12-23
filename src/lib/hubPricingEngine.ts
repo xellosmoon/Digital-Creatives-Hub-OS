@@ -1,5 +1,5 @@
 // ============================================================
-// DCIH Hub Pricing Engine – Package-Based Rate Calculator
+// Digital Creatives Hub Pricing Engine – Package-Based Rate Calculator
 // ============================================================
 import { differenceInMinutes, isWeekend, parseISO } from 'date-fns';
 import type { RentalPackage, HubPriceEstimate } from '../types/hub';

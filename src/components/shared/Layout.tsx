@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useState, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Session } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
-import { Home, Calendar, User, LogOut, Search, Settings, Shield, Package, ClipboardList, Armchair, Menu, X, ChevronDown, PartyPopper, Info, Moon, Sun } from 'lucide-react';
+import { Home, Calendar, User, LogOut, Search, Settings, Shield, Package, ClipboardList, Armchair, Menu, X, ChevronDown, Briefcase, Info, Moon, Sun } from 'lucide-react';
 import toast from 'react-hot-toast';
 import RealtimeNotifications from '../notifications/RealtimeNotifications';
 import Footer from './Footer';
@@ -99,7 +99,7 @@ export default function Layout({ children, session }: LayoutProps): JSX.Element 
 
   const isActive = (path: string): boolean =>
     path === '/book'
-      ? ['/book', '/book/seat', '/bookings'].includes(location.pathname)
+      ? ['/book', '/book/seat', '/book/gathering', '/bookings'].includes(location.pathname)
       : location.pathname === path;
 
   const navLinkClass = (path: string): string =>
@@ -150,8 +150,8 @@ export default function Layout({ children, session }: LayoutProps): JSX.Element 
                 <Link to="/calendar" className={navLinkClass('/calendar')}>
                   Calendar
                 </Link>
-                <Link to="/book/gathering" className={`${navLinkClass('/book/gathering')} whitespace-nowrap`}>
-                  Host a Gathering
+                <Link to="/opportunities" className={navLinkClass('/opportunities')}>
+                  Opportunities
                 </Link>
                 <Link to="/gadgets" className={navLinkClass('/gadgets')}>
                   Gadgets
@@ -357,9 +357,9 @@ export default function Layout({ children, session }: LayoutProps): JSX.Element 
                 <Calendar className="w-4 h-4 mr-3" />
                 Calendar
               </Link>
-              <Link to="/book/gathering" className={mobileNavLinkClass('/book/gathering')}>
-                <PartyPopper className="w-4 h-4 mr-3" />
-                Host a Gathering
+              <Link to="/opportunities" className={mobileNavLinkClass('/opportunities')}>
+                <Briefcase className="w-4 h-4 mr-3" />
+                Opportunities
               </Link>
               <Link to="/gadgets" className={mobileNavLinkClass('/gadgets')}>
                 <Package className="w-4 h-4 mr-3" />

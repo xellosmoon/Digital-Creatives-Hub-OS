@@ -4,6 +4,7 @@ import { MapPin, Mail, Phone, Sparkles, Heart } from 'lucide-react';
 const QUICK_LINKS = [
   { to: '/book', label: 'Book the Hub' },
   { to: '/calendar', label: 'Calendar' },
+  { to: '/opportunities', label: 'Opportunities' },
   { to: '/gadgets', label: 'Gadgets' },
   { to: '/about', label: 'About Us' },
   { to: '/booking-lookup', label: 'Find Booking' },

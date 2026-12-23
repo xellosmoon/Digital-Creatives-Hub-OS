@@ -1,5 +1,5 @@
 // ============================================================
-// DCIH Inventory & Borrowing System – TypeScript Interfaces
+// Digital Creatives Hub Inventory & Borrowing System – TypeScript Interfaces
 // ============================================================
 
 export type AssetCategory =
@@ -50,7 +50,7 @@ export interface Item {
   asset_tag: string | null;
   status: ItemStatus;
   condition_notes: string | null;
-  current_location: string; // e.g. "DCIH Storage", "Room 204", "MSU-IIT Campus"
+  current_location: string; // e.g. "Hub Storage", "Room 204", "MSU-IIT Campus"
   created_at: string;
   updated_at: string;
   /** Joined */

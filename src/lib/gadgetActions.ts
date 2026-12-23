@@ -101,7 +101,7 @@ export async function syncUnitCount(assetId: string): Promise<void> {
   await supabase.from('assets').update({ total_quantity: count ?? 0 }).eq('id', assetId);
 }
 
-/** "DCIH-HPC-4" → "DCIH-HPC-5": the next tag in the same pattern. */
+/** "DCH-HPC-4" → "DCH-HPC-5": the next tag in the same pattern. */
 export function suggestNextTag(tags: (string | null)[], fallbackPrefix: string): string {
   let best: { prefix: string; n: number; width: number } | null = null;
   for (const t of tags) {

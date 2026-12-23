@@ -100,7 +100,7 @@ export function shortWhen(iso: string, now: Date = new Date()): string {
 /** Digits only — mobile numbers are compared this way everywhere. */
 export const digitsOnly = (v: string): string => v.replace(/\D/g, '');
 
-/** "DCIH-HPC-3" → "#3"; falls back to its position. */
+/** "DCH-HPC-3" → "#3"; falls back to its position. */
 export function unitLabel(item: { asset_tag?: string | null }, index: number): string {
   const n = item.asset_tag?.match(/(\d+)\s*$/)?.[1];
   return `#${n ? Number(n) : index + 1}`;

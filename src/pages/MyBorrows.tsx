@@ -236,7 +236,7 @@ export default function MyBorrows(): JSX.Element {
                       <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full ${(b.usage_type || b.location) === 'inside' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' : 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300'
                         }`}>
                         <MapPin className="h-3 w-3" />
-                        {(b.usage_type || b.location) === 'inside' ? 'Inside DCIH' : 'Outside'}
+                        {(b.usage_type || b.location) === 'inside' ? 'Inside the Hub' : 'Outside'}
                       </span>
                     </div>
 

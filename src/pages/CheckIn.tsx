@@ -605,7 +605,7 @@ export default function CheckIn(): JSX.Element {
                 <ShieldCheck className="h-5 w-5 text-emerald-500" /> Your privacy (RA 10173)
               </div>
               <p>
-                The <b className="text-slate-800 dark:text-white">Digital Creatives Innovation Hub</b>, a DTI Shared Service Facility, collects your details for:
+                The <b className="text-slate-800 dark:text-white">Digital Creatives Hub</b>, a DTI Shared Service Facility, collects your details for:
               </p>
               <ul className="space-y-1.5">
                 <li>📊 <b className="text-slate-800 dark:text-white/90">DTI SSF monitoring</b>: attendance tracking for the Department of Trade and Industry</li>
@@ -1095,7 +1095,7 @@ export default function CheckIn(): JSX.Element {
           </div>
 
           <p className="text-center text-white/80 text-[11px] mt-4 font-semibold tracking-wide">
-            Digital Creatives Innovation Hub · DTI Region 10
+            Digital Creatives Hub · DTI Region 10
           </p>
         </div>
 
