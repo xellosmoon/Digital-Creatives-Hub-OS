@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useState } from 'react';
+import BrandedLoader from '../shared/BrandedLoader';
 import { Navigate } from 'react-router-dom';
 import { Session } from '@supabase/supabase-js';
 import { isUserAdmin } from '../../lib/supabase';
@@ -29,8 +30,8 @@ export default function ProtectedRoute({
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center dark:bg-slate-900">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 dark:border-primary-400"></div>
+      <div className="min-h-screen flex items-center justify-center dark:bg-canvas">
+        <BrandedLoader />
       </div>
     );
   }

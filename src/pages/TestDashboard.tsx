@@ -87,7 +87,7 @@ export default function TestDashboard(): JSX.Element {
 
   return (
     <div className="p-8 max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold mb-6 dark:text-white">Dashboard Diagnostics</h1>
+      <h1 className="text-2xl font-semibold mb-6 dark:text-white">Dashboard Diagnostics</h1>
 
       {error && (
         <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 p-4 rounded mb-6">
@@ -96,45 +96,45 @@ export default function TestDashboard(): JSX.Element {
       )}
 
       <div className="space-y-6">
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-lg shadow">
+        <div className="bg-white dark:bg-tint p-6 rounded-lg shadow">
           <h2 className="text-lg font-semibold mb-3 dark:text-white">User Info</h2>
           {user ? (
-            <div className="text-gray-700 dark:text-gray-300">
+            <div className="text-mute">
               <p><strong>ID:</strong> {user.id}</p>
               <p><strong>Email:</strong> {user.email}</p>
               <p><strong>Role:</strong> {user.role || 'Not set'}</p>
             </div>
           ) : (
-            <p className="text-gray-700 dark:text-gray-300">No user logged in</p>
+            <p className="text-mute">No user logged in</p>
           )}
         </div>
 
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-lg shadow">
+        <div className="bg-white dark:bg-tint p-6 rounded-lg shadow">
           <h2 className="text-lg font-semibold mb-3 dark:text-white">Bookings ({bookings.length})</h2>
           {bookings.length > 0 ? (
-            <pre className="text-xs overflow-auto bg-gray-50 dark:bg-slate-900 text-gray-700 dark:text-gray-300 p-2 rounded">
+            <pre className="text-xs overflow-auto bg-gray-50 dark:bg-canvas text-mute p-2 rounded">
               {JSON.stringify(bookings[0], null, 2)}
             </pre>
           ) : (
-            <p className="text-gray-700 dark:text-gray-300">No bookings found</p>
+            <p className="text-mute">No bookings found</p>
           )}
         </div>
 
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-lg shadow">
+        <div className="bg-white dark:bg-tint p-6 rounded-lg shadow">
           <h2 className="text-lg font-semibold mb-3 dark:text-white">Spaces ({spaces.length})</h2>
           {spaces.length > 0 ? (
-            <pre className="text-xs overflow-auto bg-gray-50 dark:bg-slate-900 text-gray-700 dark:text-gray-300 p-2 rounded">
+            <pre className="text-xs overflow-auto bg-gray-50 dark:bg-canvas text-mute p-2 rounded">
               {JSON.stringify(spaces[0], null, 2)}
             </pre>
           ) : (
-            <p className="text-gray-700 dark:text-gray-300">No spaces found</p>
+            <p className="text-mute">No spaces found</p>
           )}
         </div>
 
-        <div className="bg-white dark:bg-slate-800 p-6 rounded-lg shadow">
+        <div className="bg-white dark:bg-tint p-6 rounded-lg shadow">
           <h2 className="text-lg font-semibold mb-3 dark:text-white">Database Connection</h2>
           <p className="text-green-600 dark:text-green-400">✓ Connected to Supabase</p>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
+          <p className="text-sm text-mute mt-2">
             URL: {import.meta.env.VITE_SUPABASE_URL}
           </p>
         </div>

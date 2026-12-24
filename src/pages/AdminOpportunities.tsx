@@ -107,22 +107,22 @@ export default function AdminOpportunities(): JSX.Element {
       <Helmet><title>Opportunities - Admin</title></Helmet>
       <style>{OPP_CARD_CSS}</style>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Link to="/admin" className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-violet-600 mb-4">
+        <Link to="/admin" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-brand-600 mb-4">
           <ArrowLeft className="h-4 w-4" /> Admin dashboard
         </Link>
 
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-600 via-teal-600 to-violet-600 p-7 text-white shadow-xl">
+        <div className="relative overflow-hidden rounded-3xl bg-emerald-600 p-7 text-white shadow-xl">
           <span className="absolute -right-4 -bottom-8 text-[9rem] opacity-20" aria-hidden="true">💼</span>
-          <h1 className="relative text-3xl font-black">Opportunities</h1>
+          <h1 className="relative text-3xl font-semibold">Opportunities</h1>
           <p className="relative mt-1 text-white/85 max-w-xl">The job, freelance and training sites on the public Opportunities page and the homepage band.</p>
           <div className="relative mt-5 flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1.5 rounded-full bg-white/20 text-sm font-bold">✅ {counts.live} live</span>
-            <span className="px-3 py-1.5 rounded-full bg-white/20 text-sm font-bold">🙈 {counts.hidden} hidden</span>
-            <span className="px-3 py-1.5 rounded-full bg-white/20 text-sm font-bold">⭐ {counts.picks} staff picks</span>
-            <a href="/opportunities" target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-sm font-bold">
+            <span className="px-3 py-1.5 rounded-full bg-white/20 text-sm font-semibold">✅ {counts.live} live</span>
+            <span className="px-3 py-1.5 rounded-full bg-white/20 text-sm font-semibold">🙈 {counts.hidden} hidden</span>
+            <span className="px-3 py-1.5 rounded-full bg-white/20 text-sm font-semibold">⭐ {counts.picks} staff picks</span>
+            <a href="/opportunities" target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-sm font-semibold">
               View page <ExternalLink className="h-4 w-4" />
             </a>
-            <button type="button" onClick={() => setDraft(blankDraft('freelance'))} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-teal-700 text-sm font-extrabold shadow-md hover:-translate-y-0.5 transition-transform">
+            <button type="button" onClick={() => setDraft(blankDraft('freelance'))} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-emerald-700 text-sm font-semibold shadow-md hover:-translate-y-0.5 transition-transform">
               <Plus className="h-4 w-4" /> Add a site
             </button>
           </div>
@@ -135,7 +135,7 @@ export default function AdminOpportunities(): JSX.Element {
         )}
 
         {loading ? (
-          <div className="mt-10 flex justify-center"><Loader2 className="h-8 w-8 animate-spin text-teal-600" /></div>
+          <div className="mt-10 flex justify-center"><Loader2 className="h-8 w-8 animate-spin text-emerald-600" /></div>
         ) : (
           <div className="mt-8 space-y-10">
             {CATEGORIES.map(cat => {
@@ -143,30 +143,30 @@ export default function AdminOpportunities(): JSX.Element {
               return (
                 <section key={cat.key}>
                   <div className="mb-3 flex items-center justify-between gap-3">
-                    <h2 className={`flex items-center gap-2 text-sm font-black uppercase tracking-widest ${cat.text}`}>
+                    <h2 className={`flex items-center gap-2 text-sm font-semibold uppercase tracking-widest ${cat.text}`}>
                       <span className={`h-2 w-2 rounded-full ${cat.dot}`} /> {cat.emoji} {cat.label}
-                      <span className="text-slate-400 font-bold normal-case tracking-normal">· {list.length}</span>
+                      <span className="text-slate-400 font-semibold normal-case tracking-normal">· {list.length}</span>
                     </h2>
-                    <button type="button" onClick={() => setDraft(blankDraft(cat.key))} className="inline-flex items-center gap-1 text-sm font-bold text-teal-700 dark:text-teal-300 hover:underline">
+                    <button type="button" onClick={() => setDraft(blankDraft(cat.key))} className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:underline">
                       <Plus className="h-4 w-4" /> Add here
                     </button>
                   </div>
                   {list.length === 0 ? (
-                    <p className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-sm text-slate-500">No sites in this section yet. It&apos;s hidden on the public page until you add one.</p>
+                    <p className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-slate-500">No sites in this section yet. It&apos;s hidden on the public page until you add one.</p>
                   ) : (
                     <ul className="space-y-2">
                       {list.map((s, i) => (
-                        <li key={s.id} className={`flex items-center gap-3 rounded-2xl border bg-white dark:bg-slate-800 p-3 pr-4 shadow-sm transition-opacity ${s.is_active ? 'border-slate-200 dark:border-slate-700' : 'border-dashed border-slate-300 dark:border-slate-600 opacity-60'}`}>
+                        <li key={s.id} className={`flex items-center gap-3 rounded-2xl border bg-white dark:bg-tint p-3 pr-4 shadow-sm transition-opacity ${s.is_active ? 'border-line' : 'border-dashed border-line opacity-60'}`}>
                           <span className={`grid place-items-center rounded-xl p-1 bg-gradient-to-br ${PALETTE[s.color]}`}>
                             <SiteLogo site={s} size="sm" />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2">
-                              <span className="font-black text-slate-900 dark:text-white truncate">{s.emoji} {s.name}</span>
-                              {s.staff_pick && <span className="shrink-0 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black uppercase">⭐ Pick</span>}
-                              {!s.is_active && <span className="shrink-0 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-black uppercase">Hidden</span>}
+                              <span className="font-semibold text-ink truncate">{s.emoji} {s.name}</span>
+                              {s.staff_pick && <span className="shrink-0 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold uppercase">⭐ Pick</span>}
+                              {!s.is_active && <span className="shrink-0 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-mute text-[10px] font-semibold uppercase">Hidden</span>}
                             </span>
-                            <span className="block text-xs text-slate-500 dark:text-slate-400 truncate">{domainOf(s.url)} · {s.blurb}</span>
+                            <span className="block text-xs text-mute truncate">{domainOf(s.url)} · {s.blurb}</span>
                           </span>
                           <span className="flex shrink-0 items-center gap-0.5">
                             {busyId === s.id && <Loader2 className="h-4 w-4 animate-spin text-slate-400 mr-1" />}
@@ -306,10 +306,10 @@ function EditModal({ draft, readOnly, onClose, onSaved, nextOrder }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto bg-slate-900/60 backdrop-blur-sm p-4" onClick={onClose}>
-      <div className="relative w-full max-w-4xl rounded-3xl bg-white dark:bg-slate-900 shadow-2xl" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={isNew ? 'Add a site' : `Edit ${draft.name}`}>
+      <div className="relative w-full max-w-4xl rounded-3xl bg-white dark:bg-canvas shadow-2xl" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={isNew ? 'Add a site' : `Edit ${draft.name}`}>
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4">
-          <h2 className="text-xl font-black text-slate-900 dark:text-white">{isNew ? '✨ Add a site' : `Edit ${draft.name}`}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button>
+          <h2 className="text-xl font-semibold text-ink">{isNew ? '✨ Add a site' : `Edit ${draft.name}`}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-tint"><X className="h-5 w-5" /></button>
         </div>
 
         <div className="grid md:grid-cols-[1fr_300px] gap-6 p-6">
@@ -328,7 +328,7 @@ function EditModal({ draft, readOnly, onClose, onSaved, nextOrder }: {
               <div className="flex flex-wrap gap-2">
                 {CATEGORIES.map(c => (
                   <button key={c.key} type="button" onClick={() => set('category', c.key)} aria-pressed={d.category === c.key}
-                    className={`px-3 py-1.5 rounded-full text-sm font-bold transition-all ${d.category === c.key ? `bg-gradient-to-r ${c.chip} text-white shadow-md` : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'}`}>
+                    className={`px-3 py-1.5 rounded-full text-sm font-semibold transition-all ${d.category === c.key ? `bg-gradient-to-r ${c.chip} text-white shadow-md` : 'bg-slate-100 dark:bg-tint text-mute hover:bg-slate-200'}`}>
                     {c.emoji} {c.label}
                   </button>
                 ))}
@@ -348,7 +348,7 @@ function EditModal({ draft, readOnly, onClose, onSaved, nextOrder }: {
               <div className="flex flex-wrap items-center gap-1.5">
                 <input value={d.emoji} onChange={e => set('emoji', e.target.value.slice(0, 4))} className={`${INPUT} !w-16 text-center text-xl`} aria-label="Emoji" />
                 {EMOJI_PICKS.map(e => (
-                  <button key={e} type="button" onClick={() => set('emoji', e)} className={`h-9 w-9 rounded-lg text-xl hover:bg-slate-100 dark:hover:bg-slate-800 ${d.emoji === e ? 'bg-slate-100 dark:bg-slate-800 ring-2 ring-teal-500' : ''}`}>{e}</button>
+                  <button key={e} type="button" onClick={() => set('emoji', e)} className={`h-9 w-9 rounded-lg text-xl hover:bg-slate-100 dark:hover:bg-tint ${d.emoji === e ? 'bg-slate-100 dark:bg-tint ring-2 ring-emerald-500' : ''}`}>{e}</button>
                 ))}
               </div>
             </Field>
@@ -356,9 +356,9 @@ function EditModal({ draft, readOnly, onClose, onSaved, nextOrder }: {
             <Field label="Tags" hint="Up to 4, e.g. Free, Remote">
               <div className="flex flex-wrap items-center gap-1.5">
                 {d.tags.map(t => (
-                  <span key={t} className="inline-flex items-center gap-1 pl-3 pr-1.5 py-1 rounded-full bg-teal-50 dark:bg-teal-900/40 text-teal-800 dark:text-teal-200 text-sm font-bold">
+                  <span key={t} className="inline-flex items-center gap-1 pl-3 pr-1.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 text-sm font-semibold">
                     {t}
-                    <button type="button" aria-label={`Remove ${t}`} onClick={() => set('tags', d.tags.filter(x => x !== t))} className="rounded-full p-0.5 hover:bg-teal-100 dark:hover:bg-teal-800"><X className="h-3 w-3" /></button>
+                    <button type="button" aria-label={`Remove ${t}`} onClick={() => set('tags', d.tags.filter(x => x !== t))} className="rounded-full p-0.5 hover:bg-emerald-100 dark:hover:bg-emerald-800"><X className="h-3 w-3" /></button>
                   </span>
                 ))}
                 {d.tags.length < 4 && (
@@ -371,13 +371,13 @@ function EditModal({ draft, readOnly, onClose, onSaved, nextOrder }: {
             <Field label="Logo">
               <div className="flex flex-wrap items-center gap-3">
                 <span className={`grid place-items-center rounded-2xl p-1.5 bg-gradient-to-br ${PALETTE[d.color]}`}><SiteLogo site={preview} size="sm" /></span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 max-w-[12rem]">{d.logo_url ? 'Using your uploaded logo.' : 'Using the site\u2019s own icon, pulled from its web address.'}</span>
+                <span className="text-xs text-mute max-w-[12rem]">{d.logo_url ? 'Using your uploaded logo.' : 'Using the site\u2019s own icon, pulled from its web address.'}</span>
                 <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} />
-                <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading || readOnly} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 disabled:opacity-50">
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading || readOnly} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-tint text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 disabled:opacity-50">
                   {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />} Upload logo
                 </button>
                 {d.logo_url && (
-                  <button type="button" onClick={() => set('logo_url', null)} className="inline-flex items-center gap-1 text-sm font-bold text-slate-500 hover:text-slate-800 dark:hover:text-white">
+                  <button type="button" onClick={() => set('logo_url', null)} className="inline-flex items-center gap-1 text-sm font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white">
                     <RotateCcw className="h-4 w-4" /> Use site icon
                   </button>
                 )}
@@ -391,14 +391,14 @@ function EditModal({ draft, readOnly, onClose, onSaved, nextOrder }: {
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-black uppercase tracking-widest text-slate-400">Live preview</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-400">Live preview</p>
             <div className="md:sticky md:top-4"><SiteCard site={preview} preview /></div>
           </div>
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800 px-6 py-4">
-          <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
-          <button type="button" onClick={save} disabled={saving || uploading} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-sm font-extrabold text-white shadow-lg shadow-teal-500/30 hover:-translate-y-0.5 transition-transform disabled:opacity-60">
+          <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl text-sm font-semibold text-mute hover:bg-slate-100 dark:hover:bg-tint">Cancel</button>
+          <button type="button" onClick={save} disabled={saving || uploading} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-sm font-semibold text-white shadow-lg shadow-black/5 hover:-translate-y-0.5 transition-transform disabled:opacity-60">
             {saving && <Loader2 className="h-4 w-4 animate-spin" />} {isNew ? 'Add site' : 'Save changes'}
           </button>
         </div>
@@ -407,13 +407,13 @@ function EditModal({ draft, readOnly, onClose, onSaved, nextOrder }: {
   );
 }
 
-const INPUT = 'w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-teal-500 focus:ring-4 focus:ring-teal-500/15';
+const INPUT = 'w-full rounded-xl border border-line bg-white dark:bg-tint px-3 py-2.5 text-sm text-ink placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15';
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }): JSX.Element {
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between">
-        <span className="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">{label}</span>
+        <span className="text-xs font-semibold uppercase tracking-widest text-mute">{label}</span>
         {hint && <span className="text-xs text-slate-400">{hint}</span>}
       </div>
       {children}
@@ -424,8 +424,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }): JSX.Element {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)}
-      className={`inline-flex items-center gap-2.5 px-3 py-2 rounded-xl border text-sm font-bold transition-colors ${on ? 'border-teal-300 bg-teal-50 text-teal-800 dark:border-teal-700 dark:bg-teal-900/30 dark:text-teal-200' : 'border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400'}`}>
-      <span className={`relative h-5 w-9 rounded-full transition-colors ${on ? 'bg-teal-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
+      className={`inline-flex items-center gap-2.5 px-3 py-2 rounded-xl border text-sm font-semibold transition-colors ${on ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200' : 'border-line text-mute'}`}>
+      <span className={`relative h-5 w-9 rounded-full transition-colors ${on ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? 'left-[1.1rem]' : 'left-0.5'}`} />
       </span>
       {label}

@@ -1,4 +1,5 @@
 import { AlertTriangle, Wrench } from 'lucide-react';
+import PageHeader from '../components/shared/PageHeader';
 import { Helmet } from 'react-helmet-async';
 import PublicCalendar from '../components/calendar/PublicCalendar';
 import BestTimeToVisit from '../components/calendar/BestTimeToVisit';
@@ -22,30 +23,22 @@ export default function Calendar(): JSX.Element {
         <title>Calendar & Events - Digital Creatives Hub Iligan</title>
         <meta name="description" content="View hub availability, upcoming events, and workshops at Digital Creatives Hub Iligan. Book seats and check event schedules." />
       </Helmet>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div>
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Hub Availability & Events</h1>
-        <p className="mt-2 text-gray-600 dark:text-gray-300">
-          See real-time seat occupancy, upcoming events, and workshops.
-          Click a date to book a seat or click an event for details.
-        </p>
-        </div>
+      <PageHeader width="max-w-7xl" title="What's on at the Hub" sub="Events, workshops and free seats. Tap a date to book a seat, or an event for details.">
         <LivePulse />
-      </div>
-
+      </PageHeader>
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 xl:px-0 pb-12">
       <PublicCalendar />
 
       {/* Color legend matching the new hub capacity model */}
-      <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-700 dark:text-gray-300">
+      <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-mute">
         {/* Advance bookings bar */}
         <div className="flex items-center gap-2">
-          <span className="inline-block w-8 h-2 rounded-full bg-indigo-400" />
+          <span className="inline-block w-8 h-2 rounded-full bg-brand-400" />
           Reserved
         </div>
         {/* Live floor occupancy bar */}
         <div className="flex items-center gap-2">
-          <span className="inline-block w-8 h-2 rounded-full bg-gradient-to-r from-green-400 via-yellow-400 to-red-400" />
+          <span className="inline-block w-8 h-2 rounded-full bg-green-600" />
           Peak/Checked In
         </div>
         {/* Workshop */}
@@ -55,7 +48,7 @@ export default function Calendar(): JSX.Element {
         </div>
         {/* Bundle */}
         <div className="flex items-center gap-2">
-          <span className="inline-block w-4 h-3 rounded bg-purple-100 border border-purple-300" />
+          <span className="inline-block w-4 h-3 rounded bg-brand-100 border border-brand-300" />
           <Wrench className="w-3.5 h-3.5" /> Bundle Package
         </div>
         {/* Event cards — same colors the calendar uses (cardGradient) */}
@@ -69,9 +62,9 @@ export default function Calendar(): JSX.Element {
 
       <BestTimeToVisit />
 
-      <div className="mt-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-        <h3 className="text-sm font-medium text-blue-900 dark:text-blue-200 mb-2">How it works</h3>
-        <p className="text-sm text-blue-700 dark:text-blue-300">
+      <div className="mt-12 max-w-2xl">
+        <h3 className="mb-2 font-semibold text-ink">How it works</h3>
+        <p className="text-sm text-mute">
           The hub has 28 total seats across two bookable zones (Tech Zone & Creative Zone).
           Individual coworking bookings are grouped into seat counts. Workshops may block
           entire zones. Bundles (Creative Suite, Production Access) reserve equipment + seats.

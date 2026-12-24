@@ -12,18 +12,18 @@ export type OppCategory = 'freelance' | 'ph' | 'creative' | 'upskill';
 // Fixed gradient presets so staff pick a color by name (Tailwind needs the
 // class strings written out in source, so they can't come from the DB).
 export const PALETTE = {
-  ocean: 'from-sky-500 via-blue-600 to-indigo-700',
-  forest: 'from-lime-500 via-emerald-600 to-green-700',
-  mint: 'from-emerald-400 via-teal-500 to-cyan-600',
-  royal: 'from-blue-600 via-indigo-600 to-violet-700',
-  berry: 'from-pink-500 via-rose-500 to-fuchsia-600',
-  sunset: 'from-amber-400 via-orange-500 to-rose-500',
-  grape: 'from-violet-500 via-purple-600 to-fuchsia-600',
-  sky: 'from-cyan-400 via-sky-500 to-blue-600',
-  flag: 'from-blue-700 via-indigo-600 to-red-500',
-  candy: 'from-cyan-400 via-violet-500 to-purple-600',
-  ink: 'from-slate-700 via-indigo-800 to-blue-900',
-  fire: 'from-yellow-400 via-orange-500 to-red-600',
+  ocean: 'from-brand-500 to-brand-500',
+  forest: 'from-emerald-700 to-emerald-700',
+  mint: 'from-emerald-600 to-emerald-600',
+  royal: 'from-brand-600 to-brand-600',
+  berry: 'from-flame-600 to-flame-600',
+  sunset: 'from-orange-500 to-orange-500',
+  grape: 'from-brand-700 to-brand-700',
+  sky: 'from-brand-400 to-brand-400',
+  flag: 'from-flame-700 to-flame-700',
+  candy: 'from-slate-500 to-slate-500',
+  ink: 'from-brand-800 to-brand-800',
+  fire: 'from-orange-600 to-orange-600',
 } as const;
 
 export type OppColor = keyof typeof PALETTE;
@@ -45,10 +45,10 @@ export interface OppSite {
 }
 
 export const CATEGORIES: { key: OppCategory; emoji: string; label: string; sub: string; dot: string; text: string; chip: string }[] = [
-  { key: 'freelance', emoji: '🌏', label: 'Freelance & remote', sub: 'Work from anywhere, for clients everywhere.', dot: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-300', chip: 'from-emerald-400 to-teal-600' },
-  { key: 'ph', emoji: '🏙️', label: 'Jobs in the Philippines', sub: 'Full-time and part-time roles close to home.', dot: 'bg-blue-500', text: 'text-blue-700 dark:text-blue-300', chip: 'from-sky-500 to-indigo-600' },
-  { key: 'creative', emoji: '🎨', label: 'For creatives', sub: 'Show your work and get discovered.', dot: 'bg-pink-500', text: 'text-pink-700 dark:text-pink-300', chip: 'from-pink-500 to-fuchsia-600' },
-  { key: 'upskill', emoji: '🎓', label: 'Upskill & government', sub: 'Free courses and official job portals.', dot: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-300', chip: 'from-amber-400 to-orange-600' },
+  { key: 'freelance', emoji: '🌏', label: 'Freelance & remote', sub: 'Work from anywhere, for clients everywhere.', dot: 'bg-emerald-500', text: 'text-emerald-700 dark:text-emerald-300', chip: 'from-emerald-600 to-emerald-600' },
+  { key: 'ph', emoji: '🏙️', label: 'Jobs in the Philippines', sub: 'Full-time and part-time roles close to home.', dot: 'bg-brand-500', text: 'text-brand-700 dark:text-brand-300', chip: 'from-brand-600 to-brand-600' },
+  { key: 'creative', emoji: '🎨', label: 'For creatives', sub: 'Show your work and get discovered.', dot: 'bg-flame-500', text: 'text-flame-700 dark:text-flame-300', chip: 'from-flame-600 to-flame-600' },
+  { key: 'upskill', emoji: '🎓', label: 'Upskill & government', sub: 'Free courses and official job portals.', dot: 'bg-amber-500', text: 'text-amber-700 dark:text-amber-300', chip: 'from-orange-500 to-orange-500' },
 ];
 
 const CATEGORY_KEYS = CATEGORIES.map(c => c.key);

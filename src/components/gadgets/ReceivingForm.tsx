@@ -116,13 +116,13 @@ export function ReceivingFormPage({ data, isLast }: { data: ReceivingFormData; i
       {/* Header */}
       <header className="flex items-end justify-between border-b-[3px] border-gray-900 pb-2">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-600">Digital Creatives Hub Iligan</p>
-          <h1 className="text-[22px] font-extrabold leading-tight tracking-tight uppercase">Receiving Form</h1>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gray-600">Digital Creatives Hub Iligan</p>
+          <h1 className="text-[22px] font-semibold leading-tight tracking-tight uppercase">Receiving Form</h1>
           <p className="text-[10px] text-gray-600">Equipment borrowing · Please print, sign, and submit at the Hub desk</p>
         </div>
         <div className="border-2 border-gray-900 px-3 py-1 text-right min-w-[34mm]">
-          <p className="text-[8px] font-bold uppercase tracking-widest text-gray-600">Reference No.</p>
-          <p className="text-[16px] font-mono font-extrabold tracking-wider leading-tight">{data.borrowingReference || '—'}</p>
+          <p className="text-[8px] font-semibold uppercase tracking-widest text-gray-600">Reference No.</p>
+          <p className="text-[16px] font-mono font-semibold tracking-wider leading-tight">{data.borrowingReference || '—'}</p>
         </div>
       </header>
 
@@ -146,7 +146,7 @@ export function ReceivingFormPage({ data, isLast }: { data: ReceivingFormData; i
           <Field label="Device Name" value={data.deviceName} />
           <Field label="Serial Number / Asset Tag" value={data.serialNumber ?? ''} />
         </div>
-        <p className="text-[9px] font-bold uppercase tracking-wide text-gray-500 mt-2.5 mb-1">
+        <p className="text-[9px] font-semibold uppercase tracking-wide text-gray-500 mt-2.5 mb-1">
           Included items — check each item as it is handed over
         </p>
         <ul
@@ -209,7 +209,7 @@ export function ReceivingFormPage({ data, isLast }: { data: ReceivingFormData; i
 
       {/* Return section — pinned to the bottom of the sheet */}
       <div className="mt-auto border-2 border-dashed border-gray-500 rounded-sm px-3 pt-2 pb-2.5">
-        <p className="text-[10px] font-extrabold uppercase tracking-wide mb-2">
+        <p className="text-[10px] font-semibold uppercase tracking-wide mb-2">
           Device Return Section <span className="font-medium normal-case text-gray-600">— to be filled out upon return</span>
         </p>
         <div className="grid grid-cols-2 gap-x-6 gap-y-2">
@@ -220,7 +220,7 @@ export function ReceivingFormPage({ data, isLast }: { data: ReceivingFormData; i
           <span className="font-semibold">Condition upon return:</span>
           {(['good', 'minor_issues', 'damaged_missing'] as ReturnCondition[]).map((c) => (
             <span key={c} className="flex items-center gap-1.5">
-              <span className="inline-block h-[11px] w-[11px] border border-gray-700 text-center text-[10px] leading-[9px] font-bold">
+              <span className="inline-block h-[11px] w-[11px] border border-gray-700 text-center text-[10px] leading-[9px] font-semibold">
                 {data.returnCondition === c ? '✓' : ''}
               </span>
               {RETURN_CONDITION_LABELS[c]}
@@ -239,7 +239,7 @@ export function ReceivingFormPage({ data, isLast }: { data: ReceivingFormData; i
 function Section({ title, children }: { title: string; children: React.ReactNode }): JSX.Element {
   return (
     <section className="mt-3.5">
-      <h3 className="text-[10px] font-extrabold uppercase tracking-[0.14em] border-l-[3px] border-gray-900 pl-2 mb-2">{title}</h3>
+      <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] border-l-[3px] border-gray-900 pl-2 mb-2">{title}</h3>
       {children}
     </section>
   );

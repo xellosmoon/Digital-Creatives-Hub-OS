@@ -19,7 +19,7 @@ export function isPricingDisabled(): boolean {
 // ── Format price with strikethrough for promo/free mode ─────────
 export function formatPriceWithStrike(originalPrice: number, displayPrice: number = 0): string {
   if (isPricingDisabled()) {
-    return `<span class="line-through text-gray-400">${formatPeso(originalPrice)}</span> <span class="text-emerald-600 font-bold">FREE</span>`;
+    return `<span class="line-through text-gray-400">${formatPeso(originalPrice)}</span> <span class="text-emerald-600 font-semibold">FREE</span>`;
   }
   return formatPeso(displayPrice);
 }

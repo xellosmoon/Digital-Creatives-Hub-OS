@@ -20,7 +20,7 @@ interface DatePickerPopoverProps {
  *  native date input (tiny numbers, inconsistent look across devices).
  *  Self-contained — owns its own open/closed state and month being
  *  viewed, so each instance works independently when more than one is
- *  rendered on the same page (e.g. ProposeEvent's multi-date list). */
+ *  rendered on the same page (e.g. a multi-date list). */
 export default function DatePickerPopover({ value, onChange, min, label, placeholder = 'Select a date' }: DatePickerPopoverProps): JSX.Element {
   const [open, setOpen] = useState(false);
   const selected = value ? parseISO(value) : null;
@@ -51,20 +51,20 @@ export default function DatePickerPopover({ value, onChange, min, label, placeho
       <button
         type="button"
         onClick={openPicker}
-        className="w-full rounded-2xl border-2 border-gray-200/80 dark:border-slate-600 bg-white dark:bg-slate-900 p-3 flex items-center gap-3 hover:border-amber-300 dark:hover:border-amber-500 focus-within:border-amber-500 transition-all duration-300 text-left"
+        className="w-full rounded-2xl border-2 border-gray-200/80 dark:border-line bg-white dark:bg-canvas p-3 flex items-center gap-3 hover:border-amber-300 dark:hover:border-amber-500 focus-within:border-amber-500 transition-all duration-300 text-left"
       >
-        <div className="inline-flex items-center justify-center h-11 w-11 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-sm flex-shrink-0">
+        <div className="inline-flex items-center justify-center h-11 w-11 rounded-xl bg-orange-500 text-white shadow-sm flex-shrink-0">
           <Calendar className="h-5 w-5" />
         </div>
         <div className="flex-1 min-w-0">
-          {label && <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{label}</p>}
+          {label && <p className="text-xs font-medium text-mute">{label}</p>}
           {selected ? (
             <>
-              <p className="text-base font-bold text-gray-900 dark:text-white truncate">{format(selected, 'MMMM d, yyyy')}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{format(selected, 'EEEE')}</p>
+              <p className="text-base font-semibold text-ink truncate">{format(selected, 'MMMM d, yyyy')}</p>
+              <p className="text-xs text-mute truncate">{format(selected, 'EEEE')}</p>
             </>
           ) : (
-            <p className="text-base font-medium text-gray-400 dark:text-slate-500">{placeholder}</p>
+            <p className="text-base font-medium text-mute">{placeholder}</p>
           )}
         </div>
       </button>
@@ -75,15 +75,15 @@ export default function DatePickerPopover({ value, onChange, min, label, placeho
           onClick={() => setOpen(false)}
         >
           <div
-            className="relative w-full max-w-sm bg-white dark:bg-slate-800 rounded-3xl shadow-2xl overflow-hidden"
+            className="relative w-full max-w-sm bg-white dark:bg-tint rounded-3xl shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white px-5 py-4 flex items-center justify-between">
+            <div className="bg-orange-500 text-white px-5 py-4 flex items-center justify-between">
               <button type="button" onClick={() => setViewMonth(m => subMonths(m, 1))} className="p-1.5 rounded-full hover:bg-white/20 transition-colors">
                 <ChevronLeft className="h-5 w-5" />
               </button>
-              <p className="font-extrabold text-lg">{format(viewMonth, 'MMMM yyyy')}</p>
+              <p className="font-semibold text-lg">{format(viewMonth, 'MMMM yyyy')}</p>
               <button type="button" onClick={() => setViewMonth(m => addMonths(m, 1))} className="p-1.5 rounded-full hover:bg-white/20 transition-colors">
                 <ChevronRight className="h-5 w-5" />
               </button>
@@ -93,7 +93,7 @@ export default function DatePickerPopover({ value, onChange, min, label, placeho
               {/* Weekday headers */}
               <div className="grid grid-cols-7 mb-1">
                 {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
-                  <div key={i} className="text-center text-xs font-bold text-gray-400 dark:text-gray-500 py-1">{d}</div>
+                  <div key={i} className="text-center text-xs font-semibold text-mute py-1">{d}</div>
                 ))}
               </div>
 
@@ -116,7 +116,7 @@ export default function DatePickerPopover({ value, onChange, min, label, placeho
                         ${!inMonth ? 'text-gray-300 dark:text-slate-700' : ''}
                         ${disabled ? 'text-gray-200 dark:text-slate-700 cursor-not-allowed' : 'cursor-pointer'}
                         ${isSelected
-                          ? 'bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md scale-105'
+                          ? 'bg-orange-500 text-white shadow-md scale-105'
                           : !disabled && inMonth
                             ? 'text-gray-700 dark:text-gray-200 hover:bg-amber-50 dark:hover:bg-amber-900/30 hover:scale-105'
                             : ''

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import PageHeader from '../components/shared/PageHeader';
+import BrandedLoader from '../components/shared/BrandedLoader';
 import { useSearchParams } from 'react-router-dom';
 import { Search, Calendar } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -8,6 +10,7 @@ import RequestQueue from '../components/booking/RequestQueue';
 import GadgetTicket, { type GadgetTicketData } from '../components/gadgets/GadgetTicket';
 import { digitsOnly } from '../lib/gadgetStatus';
 import toast from 'react-hot-toast';
+import { Helmet } from 'react-helmet-async';
 
 // hub_bookings is the live booking table (the one Bookings.tsx writes to).
 // This page used to query the legacy `bookings`/`spaces` tables from the
@@ -105,58 +108,37 @@ export default function BookingLookup(): JSX.Element {
   const totalResults = bookings.length + proposals.length + gadgets.length;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Booking &amp; Event Lookup</h1>
-        <p className="mt-2 text-gray-600 dark:text-gray-400">
-          Find your space booking, event proposal or gadget request using its reference number, your email, or your mobile number.
-        </p>
-      </div>
+    <>
+      <Helmet>
+        <title>Find My Booking - Digital Creatives Hub Iligan</title>
+        <meta name="description" content="Look up your seat booking, event request or gadget loan at the Digital Creatives Hub Iligan." />
+      </Helmet>
+      <PageHeader width="max-w-4xl" title="Find my booking" sub="Look up your space booking, event proposal or gadget request." />
+      <div className="mx-auto w-full max-w-4xl px-5 pb-12 sm:px-8 xl:px-0">
 
       {/* Lookup Form */}
-      <div className="bg-white dark:bg-slate-800 rounded-lg shadow p-6 mb-8">
+      <div className="mb-8">
         <form onSubmit={handleSearch} className="space-y-6">
           {/* Method Selection */}
-          <div>
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Search by:</label>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
-              <label className="inline-flex items-center">
-                <input
-                  type="radio"
-                  className="form-radio text-primary-600"
-                  value="reference"
-                  checked={lookupMethod === 'reference'}
-                  onChange={(e) => setLookupMethod(e.target.value as Method)}
-                />
-                <span className="ml-2 dark:text-gray-300">Reference Number</span>
-              </label>
-              <label className="inline-flex items-center">
-                <input
-                  type="radio"
-                  className="form-radio text-primary-600"
-                  value="email"
-                  checked={lookupMethod === 'email'}
-                  onChange={(e) => setLookupMethod(e.target.value as Method)}
-                />
-                <span className="ml-2 dark:text-gray-300">Email Address</span>
-              </label>
-              <label className="inline-flex items-center">
-                <input
-                  type="radio"
-                  className="form-radio text-primary-600"
-                  value="mobile"
-                  checked={lookupMethod === 'mobile'}
-                  onChange={() => setLookupMethod('mobile')}
-                />
-                <span className="ml-2 dark:text-gray-300">Mobile (gadgets)</span>
-              </label>
-            </div>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Search by">
+            {([['reference', 'Reference number'], ['email', 'Email'], ['mobile', 'Mobile (gadgets)']] as Array<[Method, string]>).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={lookupMethod === key}
+                onClick={() => setLookupMethod(key)}
+                className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${lookupMethod === key ? 'border-ink bg-ink text-canvas' : 'border-line text-mute hover:border-hub-blue hover:text-ink'}`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           {/* Input Field */}
           {lookupMethod === 'reference' ? (
             <div>
-              <label htmlFor="reference" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label htmlFor="reference" className="block text-sm font-medium text-mute">
                 Reference Number
               </label>
               <div className="mt-1">
@@ -166,17 +148,17 @@ export default function BookingLookup(): JSX.Element {
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
                   placeholder="e.g., ITSX93 or BRW-AB12CD"
-                  className="shadow-sm focus:ring-primary-500 focus:border-primary-500 block w-full sm:text-sm border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 rounded-md"
+                  className="block w-full rounded-2xl border border-line bg-canvas px-5 py-3.5 text-base text-ink placeholder:text-mute focus:border-hub-blue focus:ring-2 focus:ring-hub-blue/25 focus:outline-none"
                   required
                 />
               </div>
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-1 text-xs text-mute">
                 This was shown on your ticket right after you booked a space or proposed an event.
               </p>
             </div>
           ) : lookupMethod === 'mobile' ? (
             <div>
-              <label htmlFor="mobile" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label htmlFor="mobile" className="block text-sm font-medium text-mute">
                 Mobile Number
               </label>
               <div className="mt-1">
@@ -187,18 +169,18 @@ export default function BookingLookup(): JSX.Element {
                   value={mobile}
                   onChange={(e) => setMobile(digitsOnly(e.target.value).slice(0, 13))}
                   placeholder="09XX XXX XXXX"
-                  className="shadow-sm focus:ring-primary-500 focus:border-primary-500 block w-full sm:text-sm border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 rounded-md"
+                  className="block w-full rounded-2xl border border-line bg-canvas px-5 py-3.5 text-base text-ink placeholder:text-mute focus:border-hub-blue focus:ring-2 focus:ring-hub-blue/25 focus:outline-none"
                   required
                   minLength={10}
                 />
               </div>
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-1 text-xs text-mute">
                 The number you gave when you borrowed a gadget. Shows all your gadget requests.
               </p>
             </div>
           ) : (
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label htmlFor="email" className="block text-sm font-medium text-mute">
                 Email Address
               </label>
               <div className="mt-1">
@@ -208,11 +190,11 @@ export default function BookingLookup(): JSX.Element {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="your@email.com"
-                  className="shadow-sm focus:ring-primary-500 focus:border-primary-500 block w-full sm:text-sm border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 rounded-md"
+                  className="block w-full rounded-2xl border border-line bg-canvas px-5 py-3.5 text-base text-ink placeholder:text-mute focus:border-hub-blue focus:ring-2 focus:ring-hub-blue/25 focus:outline-none"
                   required
                 />
               </div>
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-1 text-xs text-mute">
                 Enter the email address you used when booking or proposing an event.
               </p>
             </div>
@@ -221,7 +203,7 @@ export default function BookingLookup(): JSX.Element {
           <button
             type="submit"
             disabled={loading}
-            className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-gradient-to-r from-[#0C2340] to-fuchsia-600 hover:from-indigo-700 hover:to-fuchsia-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 transition-all duration-300"
+            className="inline-flex w-full items-center justify-center rounded-full px-8 py-3.5 font-semibold text-white bg-brand-600 hover:bg-brand-700 sm:w-auto focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 transition-all duration-300"
           >
             <Search className="h-4 w-4 mr-2" />
             {loading ? 'Searching...' : 'Search'}
@@ -234,19 +216,19 @@ export default function BookingLookup(): JSX.Element {
         <div>
           {loading ? (
             <div className="flex justify-center py-12">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500"></div>
+              <BrandedLoader />
             </div>
           ) : totalResults === 0 ? (
-            <div className="text-center py-12 bg-white dark:bg-slate-800 rounded-lg shadow">
-              <Calendar className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500" />
-              <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-white">Nothing found</h3>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <div className="text-center py-12 rounded-3xl border border-line">
+              <Calendar className="mx-auto h-12 w-12 text-mute" />
+              <h3 className="mt-2 text-sm font-medium text-ink">Nothing found</h3>
+              <p className="mt-1 text-sm text-mute">
                 Please check your {lookupMethod === 'reference' ? 'reference number' : lookupMethod === 'email' ? 'email address' : 'mobile number'} and try again.
               </p>
             </div>
           ) : (
             <div className="space-y-4 max-w-md mx-auto">
-              <h2 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
+              <h2 className="text-lg font-medium text-ink mb-4">
                 Found {totalResults} result{totalResults > 1 ? 's' : ''}
               </h2>
               {bookings.map((booking) => (
@@ -267,13 +249,14 @@ export default function BookingLookup(): JSX.Element {
       <RequestQueue />
 
       {/* Help Text */}
-      <div className="mt-8 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-        <h3 className="text-sm font-medium text-blue-900 dark:text-blue-300">Need help?</h3>
-        <p className="mt-1 text-sm text-blue-700 dark:text-blue-400">
+      <div className="mt-10">
+        <h3 className="font-semibold text-ink">Need help?</h3>
+        <p className="mt-1 text-sm text-mute">
           If you can't find your booking or proposal, please contact us with your details
           and we'll help you locate it.
         </p>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

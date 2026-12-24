@@ -24,11 +24,11 @@ type StatusFilter = 'all' | 'returned' | 'cancelled' | 'live' | 'requested';
 
 const PHASE_PILL: Record<LoanPhase, { cls: string; label: string }> = {
   requested: { cls: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200', label: 'Waiting' },
-  upcoming: { cls: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200', label: 'Booked' },
-  out: { cls: 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200', label: 'Out' },
-  late: { cls: 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200', label: 'Late' },
+  upcoming: { cls: 'bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200', label: 'Booked' },
+  out: { cls: 'bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200', label: 'Out' },
+  late: { cls: 'bg-flame-100 text-flame-800 dark:bg-flame-500/20 dark:text-flame-200', label: 'Late' },
   returned: { cls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200', label: 'Returned' },
-  cancelled: { cls: 'bg-gray-100 text-gray-500 dark:bg-slate-700 dark:text-gray-400', label: 'Cancelled' },
+  cancelled: { cls: 'bg-gray-100 text-mute dark:bg-slate-700', label: 'Cancelled' },
 };
 
 const PAGE = 40;
@@ -85,24 +85,24 @@ export default function HistoryPanel({ borrowings, assets, onRefresh }: HistoryP
   };
 
   const chip = (on: boolean): string =>
-    `px-3.5 py-1.5 rounded-full text-sm font-bold whitespace-nowrap transition-all ${on ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md' : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-700'}`;
-  const select = 'px-3 py-2 rounded-full border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-white text-sm font-semibold';
+    `px-3.5 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap transition-all ${on ? 'bg-brand-600 text-white shadow-md' : 'bg-white dark:bg-tint text-mute border border-line'}`;
+  const select = 'px-3 py-2 rounded-full border border-line bg-white dark:bg-tint dark:text-white text-sm font-semibold';
 
   return (
     <div className="p-5 space-y-5">
       {/* Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { icon: Package, label: 'Loans', value: counted.length.toLocaleString(), grad: 'from-violet-500 to-fuchsia-500' },
-          { icon: Clock, label: 'Hours lent', value: formatHours(hours), grad: 'from-sky-500 to-indigo-500' },
-          { icon: Users, label: 'Borrowers', value: people.toLocaleString(), grad: 'from-emerald-500 to-teal-500' },
-          { icon: Trophy, label: 'Most borrowed', value: top ? top[0] : '—', grad: 'from-amber-400 to-orange-500' },
+          { icon: Package, label: 'Loans', value: counted.length.toLocaleString(), grad: 'from-brand-600 to-brand-600' },
+          { icon: Clock, label: 'Hours lent', value: formatHours(hours), grad: 'from-brand-600 to-brand-600' },
+          { icon: Users, label: 'Borrowers', value: people.toLocaleString(), grad: 'from-emerald-600 to-emerald-600' },
+          { icon: Trophy, label: 'Most borrowed', value: top ? top[0] : '—', grad: 'from-orange-500 to-orange-500' },
         ].map((s) => (
-          <div key={s.label} className="flex items-center gap-3 rounded-2xl border border-gray-100 dark:border-slate-700 bg-white dark:bg-slate-800 p-4">
+          <div key={s.label} className="flex items-center gap-3 rounded-2xl border border-line bg-white dark:bg-tint p-4">
             <span className={`h-11 w-11 flex-shrink-0 rounded-2xl bg-gradient-to-br ${s.grad} text-white flex items-center justify-center shadow`}><s.icon className="h-5 w-5" /></span>
             <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-wider text-gray-400">{s.label}</p>
-              <p className="text-lg font-black text-gray-900 dark:text-white truncate">{s.value}</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">{s.label}</p>
+              <p className="text-lg font-semibold text-ink truncate">{s.value}</p>
             </div>
           </div>
         ))}
@@ -114,7 +114,7 @@ export default function HistoryPanel({ borrowings, assets, onRefresh }: HistoryP
           <div className="relative flex-1">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <input value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} placeholder="Search name, mobile, reference, unit tag…"
-              className="w-full pl-11 pr-4 py-2.5 rounded-full border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-fuchsia-500" />
+              className="w-full pl-11 pr-4 py-2.5 rounded-full border border-line bg-white dark:bg-tint dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
           </div>
           <select value={assetId} onChange={(e) => { setAssetId(e.target.value); setLimit(PAGE); }} className={select}>
             <option value="all">All gadgets</option>
@@ -124,7 +124,7 @@ export default function HistoryPanel({ borrowings, assets, onRefresh }: HistoryP
             <option value="all">All time</option>
             {months.map((m) => <option key={m} value={m}>{format(new Date(`${m}-01T00:00`), 'MMMM yyyy')}</option>)}
           </select>
-          <button type="button" onClick={() => setShowExport(true)} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold text-gray-700 dark:text-gray-200 hover:border-fuchsia-300">
+          <button type="button" onClick={() => setShowExport(true)} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full border border-line bg-white dark:bg-tint text-sm font-semibold text-gray-700 dark:text-gray-200 hover:border-brand-300">
             <Download className="h-4 w-4" /> Export
           </button>
         </div>
@@ -139,7 +139,7 @@ export default function HistoryPanel({ borrowings, assets, onRefresh }: HistoryP
       {filtered.length === 0 ? (
         <p className="py-14 text-center text-gray-400">No records match.</p>
       ) : (
-        <div className="rounded-3xl border border-gray-100 dark:border-slate-700 overflow-hidden divide-y divide-gray-100 dark:divide-slate-700">
+        <div className="rounded-3xl border border-line overflow-hidden divide-y divide-gray-100 dark:divide-slate-700">
           {filtered.slice(0, limit).map((b) => {
             const p = loanPhase(b);
             const pill = p === 'late' && b.usage_type !== 'outside'
@@ -148,14 +148,14 @@ export default function HistoryPanel({ borrowings, assets, onRefresh }: HistoryP
             const a = assets.find((x) => x.id === b.asset_id);
             const reason = p === 'cancelled' ? describeDecision(b) : null;
             return (
-              <div key={b.id} className="flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3 bg-white dark:bg-slate-800 hover:bg-fuchsia-50/40 dark:hover:bg-slate-700/50 transition-colors">
+              <div key={b.id} className="flex flex-col sm:flex-row sm:items-center gap-3 px-4 py-3 bg-white dark:bg-tint hover:bg-brand-50/40 dark:hover:bg-slate-700/50 transition-colors">
                 <span className="text-2xl w-8 text-center" aria-hidden="true">{a ? CATEGORY_STYLE[a.category]?.emoji : '📦'}</span>
                 <div className="flex-1 min-w-0">
-                  <p className="font-bold text-gray-900 dark:text-white truncate">
+                  <p className="font-semibold text-ink truncate">
                     {b.borrower_name ?? '—'}
-                    <span className="ml-2 font-normal text-gray-500 dark:text-gray-400">{b.asset?.name}{b.item?.asset_tag && <span className="font-mono text-xs"> · {b.item.asset_tag}</span>}</span>
+                    <span className="ml-2 font-normal text-mute">{b.asset?.name}{b.item?.asset_tag && <span className="font-mono text-xs"> · {b.item.asset_tag}</span>}</span>
                   </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                  <p className="text-xs text-mute truncate">
                     <span className="font-mono">{b.borrowing_reference}</span>
                     {' · '}{format(new Date(b.start_time), 'MMM d, h:mm a')} → {format(new Date(b.end_time), 'h:mm a')} · {formatHours(loanHours(b))}
                     {b.destination_location && <> · {b.destination_location}</>}
@@ -167,22 +167,22 @@ export default function HistoryPanel({ borrowings, assets, onRefresh }: HistoryP
                   )}
                   {reason && <p className="text-xs text-gray-400">{b.status_changed_by === 'guest' ? 'Guest: ' : b.status_changed_by === 'admin' ? 'Hub: ' : ''}{reason}</p>}
                 </div>
-                <span className={`self-start sm:self-center px-2.5 py-1 rounded-full text-xs font-black ${pill.cls}`}>{pill.label}</span>
-                <button type="button" onClick={() => setViewing(b)} aria-label="Receiving form" className="self-start sm:self-center p-2 rounded-xl text-gray-400 hover:text-fuchsia-600 hover:bg-fuchsia-50 dark:hover:bg-slate-700"><FileText className="h-4 w-4" /></button>
+                <span className={`self-start sm:self-center px-2.5 py-1 rounded-full text-xs font-semibold ${pill.cls}`}>{pill.label}</span>
+                <button type="button" onClick={() => setViewing(b)} aria-label="Receiving form" className="self-start sm:self-center p-2 rounded-xl text-gray-400 hover:text-brand-600 hover:bg-brand-50 dark:hover:bg-slate-700"><FileText className="h-4 w-4" /></button>
               </div>
             );
           })}
         </div>
       )}
       {filtered.length > limit && (
-        <button type="button" onClick={() => setLimit((l) => l + PAGE)} className="w-full py-3 rounded-2xl border-2 border-dashed border-gray-200 dark:border-slate-700 text-sm font-bold text-gray-500 hover:text-fuchsia-600 hover:border-fuchsia-300">
+        <button type="button" onClick={() => setLimit((l) => l + PAGE)} className="w-full py-3 rounded-2xl border-2 border-dashed border-line text-sm font-semibold text-gray-500 hover:text-brand-600 hover:border-brand-300">
           Show more ({filtered.length - limit} left)
         </button>
       )}
 
       {/* Danger zone */}
-      <div className="rounded-3xl border-2 border-rose-100 dark:border-rose-500/20">
-        <button type="button" onClick={() => setDangerOpen((o) => !o)} className="w-full flex items-center justify-between px-5 py-3 text-sm font-bold text-rose-600">
+      <div className="rounded-3xl border-2 border-flame-100 dark:border-flame-500/20">
+        <button type="button" onClick={() => setDangerOpen((o) => !o)} className="w-full flex items-center justify-between px-5 py-3 text-sm font-semibold text-flame-600">
           <span className="inline-flex items-center gap-2"><Trash className="h-4 w-4" /> Danger zone — clear borrowing records</span>
           <ChevronDown className={`h-4 w-4 transition-transform ${dangerOpen ? 'rotate-180' : ''}`} />
         </button>
@@ -222,10 +222,10 @@ function ClearData({ onDone }: { onDone: () => void }): JSX.Element {
     }
   };
 
-  const input = 'rounded-xl border-2 border-gray-200 dark:border-slate-600 dark:bg-slate-900 dark:text-white px-3 py-2 text-sm';
+  const input = 'rounded-xl border-2 border-line dark:bg-canvas dark:text-white px-3 py-2 text-sm';
   return (
     <div className="px-5 pb-5 space-y-3">
-      <p className="text-sm text-gray-600 dark:text-gray-300">Deletes records for good (including what's out right now). Export first if you might need them.</p>
+      <p className="text-sm text-mute">Deletes records for good (including what's out right now). Export first if you might need them.</p>
       <div className="flex flex-wrap items-center gap-2">
         <label className="inline-flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
           <input type="radio" checked={!all} onChange={() => setAll(false)} /> Requests made between
@@ -239,7 +239,7 @@ function ClearData({ onDone }: { onDone: () => void }): JSX.Element {
       </label>
       <div className="flex flex-wrap items-center gap-2">
         <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Type DELETE" className={`${input} font-mono`} />
-        <button type="button" onClick={clear} disabled={!ready || busy} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-extrabold disabled:opacity-40">
+        <button type="button" onClick={clear} disabled={!ready || busy} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-flame-600 text-white text-sm font-semibold disabled:opacity-40">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash className="h-4 w-4" />} Delete records
         </button>
       </div>

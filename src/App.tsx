@@ -16,7 +16,6 @@ const AdminBookingsEvents = lazy(() => import('./pages/AdminBookingsEvents'));
 const Bookings = lazy(() => import('./pages/Bookings'));
 const Calendar = lazy(() => import('./pages/Calendar'));
 const BookingLookup = lazy(() => import('./pages/BookingLookup'));
-const SpaceManagement = lazy(() => import('./pages/SpaceManagement'));
 const Analytics = lazy(() => import('./pages/Analytics'));
 const Settings = lazy(() => import('./pages/Settings'));
 const EventReport = lazy(() => import('./pages/EventReport'));
@@ -141,16 +140,7 @@ function App(): JSX.Element {
                 </Layout>
               }
             />
-            <Route
-              path="/admin/spaces"
-              element={
-                <Layout session={session}>
-                  <ProtectedRoute session={session} requireAdmin>
-                    <SpaceManagement />
-                  </ProtectedRoute>
-                </Layout>
-              }
-            />
+            <Route path="/admin/spaces" element={<Navigate to="/admin/bookings?tab=spaces" replace />} />
             <Route
               path="/admin/events"
               element={

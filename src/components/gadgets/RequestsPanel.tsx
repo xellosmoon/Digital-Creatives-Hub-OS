@@ -49,7 +49,7 @@ const when = (iso: string): string => {
 const initials = (name: string | null): string =>
   (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
 
-const AVATAR_GRADS = ['from-violet-500 to-fuchsia-500', 'from-sky-500 to-indigo-500', 'from-emerald-500 to-teal-500', 'from-orange-400 to-pink-500', 'from-amber-400 to-orange-500'];
+const AVATAR_GRADS = ['from-brand-600 to-brand-600', 'from-brand-600 to-brand-600', 'from-emerald-600 to-emerald-600', 'from-orange-500 to-orange-500', 'from-orange-500 to-orange-500'];
 
 export default function RequestsPanel({ borrowings, items, assets, onRefresh }: RequestsPanelProps): JSX.Element {
   const [busy, setBusy] = useState<string | null>(null);
@@ -101,25 +101,25 @@ export default function RequestsPanel({ borrowings, items, assets, onRefresh }: 
     const isBusy = busy === group.key;
 
     return (
-      <div className="g-rise rounded-3xl border border-gray-100 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg shadow-fuchsia-500/5 overflow-hidden" style={{ animationDelay: `${index * 50}ms` }}>
+      <div className="g-rise rounded-3xl border border-line bg-white dark:bg-tint shadow-lg shadow-black/5 overflow-hidden" style={{ animationDelay: `${index * 50}ms` }}>
         <div className="flex items-start gap-4 p-5">
-          <span className={`h-12 w-12 flex-shrink-0 rounded-2xl bg-gradient-to-br ${AVATAR_GRADS[index % AVATAR_GRADS.length]} text-white font-black flex items-center justify-center shadow-md`}>
+          <span className={`h-12 w-12 flex-shrink-0 rounded-2xl bg-gradient-to-br ${AVATAR_GRADS[index % AVATAR_GRADS.length]} text-white font-semibold flex items-center justify-center shadow-md`}>
             {initials(first.borrower_name)}
           </span>
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-lg font-extrabold text-gray-900 dark:text-white">{first.borrower_name ?? 'Unnamed borrower'}</p>
-              {soon && <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-black uppercase animate-pulse motion-reduce:animate-none">Starts {formatDistanceToNowStrict(start, { addSuffix: true })}</span>}
+              <p className="text-lg font-semibold text-ink">{first.borrower_name ?? 'Unnamed borrower'}</p>
+              {soon && <span className="px-2 py-0.5 rounded-full bg-flame-100 text-flame-700 text-[11px] font-semibold uppercase animate-pulse motion-reduce:animate-none">Starts {formatDistanceToNowStrict(start, { addSuffix: true })}</span>}
               {first.booking?.booking_reference && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 text-[11px] font-bold">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-500/20 text-brand-700 dark:text-brand-200 text-[11px] font-semibold">
                   <Link2 className="h-3 w-3" /> Room booking {first.booking.booking_reference}
                 </span>
               )}
             </div>
-            <p className="text-sm text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-3">
+            <p className="text-sm text-mute flex flex-wrap gap-x-3">
               {first.borrower_office && <span>{first.borrower_office}</span>}
               {first.borrower_contact && (
-                <a href={`tel:${first.borrower_contact}`} className="inline-flex items-center gap-1 hover:text-fuchsia-600"><Phone className="h-3.5 w-3.5" />{first.borrower_contact}</a>
+                <a href={`tel:${first.borrower_contact}`} className="inline-flex items-center gap-1 hover:text-brand-600"><Phone className="h-3.5 w-3.5" />{first.borrower_contact}</a>
               )}
               <span className="text-gray-400">sent {formatDistanceToNowStrict(new Date(first.created_at), { addSuffix: true })}</span>
             </p>
@@ -130,7 +130,7 @@ export default function RequestsPanel({ borrowings, items, assets, onRefresh }: 
                 const a = assetOf(assetId);
                 const st = a ? CATEGORY_STYLE[a.category] : undefined;
                 return (
-                  <span key={assetId} className={`inline-flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-2xl bg-gradient-to-r ${st?.gradient ?? 'from-gray-500 to-gray-600'} text-white text-sm font-bold shadow-sm`}>
+                  <span key={assetId} className={`inline-flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-2xl bg-gradient-to-r ${st?.gradient ?? 'from-gray-500 to-gray-500'} text-white text-sm font-semibold shadow-sm`}>
                     <span aria-hidden="true">{st?.emoji ?? '📦'}</span>
                     {rows[0].asset?.name ?? a?.name}
                     <span className="flex gap-1">
@@ -143,37 +143,37 @@ export default function RequestsPanel({ borrowings, items, assets, onRefresh }: 
 
             {/* When / where / why */}
             <div className="mt-3 grid sm:grid-cols-3 gap-2 text-sm">
-              <p className="flex items-center gap-1.5 text-gray-700 dark:text-gray-200"><CalendarDays className="h-4 w-4 text-fuchsia-500" />{when(first.start_time)}</p>
-              <p className="flex items-center gap-1.5 text-gray-700 dark:text-gray-200"><Clock className="h-4 w-4 text-fuchsia-500" />until {format(new Date(first.end_time), start.toDateString() === new Date(first.end_time).toDateString() ? 'h:mm a' : 'EEE h:mm a')} · {formatHours(first.duration_hours)}</p>
+              <p className="flex items-center gap-1.5 text-gray-700 dark:text-gray-200"><CalendarDays className="h-4 w-4 text-brand-500" />{when(first.start_time)}</p>
+              <p className="flex items-center gap-1.5 text-gray-700 dark:text-gray-200"><Clock className="h-4 w-4 text-brand-500" />until {format(new Date(first.end_time), start.toDateString() === new Date(first.end_time).toDateString() ? 'h:mm a' : 'EEE h:mm a')} · {formatHours(first.duration_hours)}</p>
               <p className="flex items-center gap-1.5 text-gray-700 dark:text-gray-200 truncate">
-                {outside ? <ExternalLink className="h-4 w-4 text-purple-500" /> : <Building2 className="h-4 w-4 text-sky-500" />}
+                {outside ? <ExternalLink className="h-4 w-4 text-brand-500" /> : <Building2 className="h-4 w-4 text-brand-500" />}
                 {first.destination_location || (outside ? 'Outside' : 'At the Hub')}
               </p>
             </div>
-            {first.purpose && <p className="mt-2 text-sm text-gray-600 dark:text-gray-300"><Sparkles className="inline h-3.5 w-3.5 text-amber-500 mr-1" />{first.purpose}</p>}
+            {first.purpose && <p className="mt-2 text-sm text-mute"><Sparkles className="inline h-3.5 w-3.5 text-amber-500 mr-1" />{first.purpose}</p>}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 px-5 py-3 bg-gray-50/80 dark:bg-slate-900/40 border-t border-gray-100 dark:border-slate-700">
-          <button type="button" onClick={() => setViewing(first)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-white dark:hover:bg-slate-800">
+        <div className="flex flex-wrap items-center gap-2 px-5 py-3 bg-gray-50/80 dark:bg-canvas/40 border-t border-line">
+          <button type="button" onClick={() => setViewing(first)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-mute hover:bg-white dark:hover:bg-tint">
             <FileText className="h-4 w-4" /> Form
           </button>
           <div className="flex-1" />
           {kind === 'pending' ? (
             <>
               <button type="button" disabled={isBusy} onClick={() => setRejecting({ group, mode: 'turn-down' })}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold text-rose-600 border-2 border-rose-200 dark:border-rose-500/40 hover:bg-rose-50 dark:hover:bg-rose-500/10 disabled:opacity-50">
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-flame-600 border-2 border-flame-200 dark:border-flame-500/40 hover:bg-flame-50 dark:hover:bg-flame-500/10 disabled:opacity-50">
                 <X className="h-4 w-4" /> Turn down
               </button>
               <button type="button" disabled={isBusy} onClick={() => approve([group], group.key)}
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-sm font-extrabold text-white bg-emerald-500 hover:bg-emerald-600 shadow-md shadow-emerald-500/30 disabled:opacity-50">
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-500 hover:bg-emerald-600 shadow-md shadow-black/5 disabled:opacity-50">
                 {isBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                 Approve{group.rows.length > 1 ? ` all ${group.rows.length}` : ''}
               </button>
             </>
           ) : (
             <button type="button" onClick={() => setRejecting({ group, mode: 'cancel' })}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10">
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-flame-600 hover:bg-flame-50 dark:hover:bg-flame-500/10">
               <X className="h-4 w-4" /> Cancel booking
             </button>
           )}
@@ -186,20 +186,20 @@ export default function RequestsPanel({ borrowings, items, assets, onRefresh }: 
     <div className="p-5 space-y-8">
       <section>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h3 className="text-lg font-black text-gray-900 dark:text-white">
+          <h3 className="text-lg font-semibold text-ink">
             Waiting for you {pending.length > 0 && <span className="ml-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-sm">{pending.length}</span>}
           </h3>
           {pending.length > 1 && (
             <button type="button" disabled={busy === 'all'} onClick={() => approve(pending, 'all')}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-extrabold shadow-lg shadow-emerald-500/25 hover:brightness-110 disabled:opacity-50">
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-emerald-600 text-white font-semibold shadow-lg shadow-black/5 hover:brightness-110 disabled:opacity-50">
               {busy === 'all' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Approve all {pending.length}
             </button>
           )}
         </div>
         {pending.length === 0 ? (
-          <div className="rounded-3xl border-2 border-dashed border-gray-200 dark:border-slate-700 py-14 text-center">
+          <div className="rounded-3xl border-2 border-dashed border-line py-14 text-center">
             <Inbox className="mx-auto h-10 w-10 text-emerald-400" />
-            <p className="mt-2 text-lg font-extrabold text-gray-800 dark:text-white">Inbox zero 🎉</p>
+            <p className="mt-2 text-lg font-semibold text-ink">Inbox zero 🎉</p>
             <p className="text-sm text-gray-500">No requests waiting.</p>
           </div>
         ) : (
@@ -210,8 +210,8 @@ export default function RequestsPanel({ borrowings, items, assets, onRefresh }: 
       </section>
 
       <section>
-        <h3 className="text-lg font-black text-gray-900 dark:text-white mb-4">
-          Approved, coming up {ahead.length > 0 && <span className="ml-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-sm">{ahead.length}</span>}
+        <h3 className="text-lg font-semibold text-ink mb-4">
+          Approved, coming up {ahead.length > 0 && <span className="ml-1 px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-800 text-sm">{ahead.length}</span>}
         </h3>
         {ahead.length === 0 ? (
           <p className="text-sm text-gray-400">Nothing booked ahead.</p>

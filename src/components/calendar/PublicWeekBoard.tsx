@@ -61,25 +61,25 @@ export default function PublicWeekBoard({ days, events, spaces, seatsFor, isVisi
       <style>{BOARD_CSS}</style>
 
       {/* ── Desktop / tablet: the board ───────────────────────────── */}
-      <div className="hidden md:block overflow-x-auto rounded-2xl border border-gray-200 dark:border-slate-700">
+      <div className="hidden md:block overflow-x-auto rounded-2xl border border-line">
         <div className="grid min-w-[860px]" style={{ gridTemplateColumns: '150px repeat(7, minmax(0, 1fr))' }}>
-          <div className="sticky left-0 z-10 bg-gray-50 dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700" />
+          <div className="sticky left-0 z-10 bg-gray-50 dark:bg-canvas border-b border-line" />
           {days.map((d) => {
             const isToday = isSameDay(d, today);
             return (
               <button key={d.toISOString()} type="button" onClick={() => !isPast(d) && onDay(d)} disabled={isPast(d)}
-                className={`px-2 py-3 text-center border-b border-l border-gray-200 dark:border-slate-700 transition-colors ${isToday ? 'bg-gradient-to-b from-indigo-100 to-white dark:from-indigo-500/20 dark:to-slate-800' : 'bg-gray-50 dark:bg-slate-900'} ${isPast(d) ? 'opacity-60 cursor-default' : 'hover:bg-indigo-50 dark:hover:bg-slate-800'}`}>
-                <span className={`block text-[11px] font-black uppercase tracking-wider ${isToday ? 'text-indigo-600 dark:text-indigo-300' : 'text-gray-400'}`}>{format(d, 'EEE')}</span>
-                <span className={`block text-xl font-black ${isToday ? 'text-indigo-700 dark:text-indigo-200' : 'text-gray-800 dark:text-gray-100'}`}>{format(d, 'd')}</span>
-                {isToday && <span className="mt-0.5 inline-block px-1.5 rounded-full bg-indigo-600 text-white text-[9px] font-black uppercase">Today</span>}
+                className={`px-2 py-3 text-center border-b border-l border-line transition-colors ${isToday ? 'bg-brand-100 dark:bg-brand-500/20' : 'bg-gray-50 dark:bg-canvas'} ${isPast(d) ? 'opacity-60 cursor-default' : 'hover:bg-brand-50 dark:hover:bg-tint'}`}>
+                <span className={`block text-[11px] font-semibold uppercase tracking-wider ${isToday ? 'text-brand-600 dark:text-brand-300' : 'text-gray-400'}`}>{format(d, 'EEE')}</span>
+                <span className={`block text-xl font-semibold ${isToday ? 'text-brand-700 dark:text-brand-200' : 'text-ink'}`}>{format(d, 'd')}</span>
+                {isToday && <span className="mt-0.5 inline-block px-1.5 rounded-full bg-brand-600 text-white text-[9px] font-semibold uppercase">Today</span>}
               </button>
             );
           })}
 
           {rows.map((r) => (
             <div key={r.id || 'none'} className="contents">
-              <div className="sticky left-0 z-10 bg-white dark:bg-slate-800 px-3 py-3 border-t border-gray-200 dark:border-slate-700">
-                <p className="flex items-center gap-2 text-sm font-black text-gray-800 dark:text-gray-100"><span className={`h-2.5 w-2.5 rounded-full ${r.dot}`} />{r.name}</p>
+              <div className="sticky left-0 z-10 bg-white dark:bg-tint px-3 py-3 border-t border-line">
+                <p className="flex items-center gap-2 text-sm font-semibold text-ink"><span className={`h-2.5 w-2.5 rounded-full ${r.dot}`} />{r.name}</p>
                 {r.sub && <p className="text-[11px] text-gray-400 leading-tight">{r.sub}</p>}
               </div>
               {days.map((d, di) => {
@@ -88,10 +88,10 @@ export default function PublicWeekBoard({ days, events, spaces, seatsFor, isVisi
                 return (
                   <div key={dayKeys[di]}
                     onClick={() => !past && here.length === 0 && onDay(d)}
-                    className={`group relative min-h-[92px] p-1.5 border-t border-l border-gray-200 dark:border-slate-700 space-y-1.5 ${past ? 'bg-gray-50/60 dark:bg-slate-900/40' : here.length === 0 ? 'cursor-pointer hover:bg-indigo-50/60 dark:hover:bg-slate-700/40' : ''}`}>
+                    className={`group relative min-h-[92px] p-1.5 border-t border-l border-line space-y-1.5 ${past ? 'bg-gray-50/60 dark:bg-canvas/40' : here.length === 0 ? 'cursor-pointer hover:bg-brand-50/60 dark:hover:bg-slate-700/40' : ''}`}>
                     {here.map((p, i) => <Block key={`${p.ev.id}-${i}`} p={p} dim={!isVisible(p.ev)} past={past} onClick={() => onEvent(p.ev)} delay={di * 40 + i * 60} />)}
                     {!past && here.length === 0 && (
-                      <Plus className="absolute inset-0 m-auto h-5 w-5 text-indigo-400 opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
+                      <Plus className="absolute inset-0 m-auto h-5 w-5 text-brand-400 opacity-0 group-hover:opacity-100 transition-opacity" aria-hidden="true" />
                     )}
                   </div>
                 );
@@ -100,12 +100,12 @@ export default function PublicWeekBoard({ days, events, spaces, seatsFor, isVisi
           ))}
 
           {/* Seats free */}
-          <div className="sticky left-0 z-10 bg-white dark:bg-slate-800 px-3 py-3 border-t border-gray-200 dark:border-slate-700">
-            <p className="text-sm font-black text-gray-800 dark:text-gray-100">💺 Seats free</p>
+          <div className="sticky left-0 z-10 bg-white dark:bg-tint px-3 py-3 border-t border-line">
+            <p className="text-sm font-semibold text-ink">💺 Seats free</p>
             <p className="text-[11px] text-gray-400">For coworking</p>
           </div>
           {days.map((d, di) => (
-            <div key={dayKeys[di]} className="px-2 py-3 border-t border-l border-gray-200 dark:border-slate-700 text-center">
+            <div key={dayKeys[di]} className="px-2 py-3 border-t border-l border-line text-center">
               {isPast(d) ? <span className="text-xs text-gray-300 dark:text-slate-600">—</span> : <SeatPill s={seatsFor(d)} />}
             </div>
           ))}
@@ -119,17 +119,17 @@ export default function PublicWeekBoard({ days, events, spaces, seatsFor, isVisi
           const past = isPast(d);
           const isToday = isSameDay(d, today);
           return (
-            <div key={dayKeys[di]} className={`rounded-2xl border p-3 ${isToday ? 'border-indigo-300 bg-gradient-to-br from-indigo-50 to-white dark:from-indigo-500/15 dark:to-slate-800 dark:border-indigo-400/40' : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800'} ${past ? 'opacity-60' : ''}`}>
+            <div key={dayKeys[di]} className={`rounded-2xl border p-3 ${isToday ? 'border-brand-300 bg-brand-50 dark:bg-brand-500/15 dark:border-brand-400/40' : 'border-line bg-white dark:bg-tint'} ${past ? 'opacity-60' : ''}`}>
               <div className="flex items-center justify-between gap-2 mb-2">
-                <p className="font-black text-gray-900 dark:text-white">
+                <p className="font-semibold text-ink">
                   {format(d, 'EEE, MMM d')}
-                  {isToday && <span className="ml-2 align-middle px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black uppercase">Today</span>}
+                  {isToday && <span className="ml-2 align-middle px-1.5 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-semibold uppercase">Today</span>}
                 </p>
                 {!past && <SeatPill s={seatsFor(d)} />}
               </div>
               {here.length === 0 ? (
                 past ? <p className="text-sm text-gray-400">Nothing listed</p> : (
-                  <button type="button" onClick={() => onDay(d)} className="w-full py-2.5 rounded-xl border-2 border-dashed border-gray-200 dark:border-slate-600 text-sm font-bold text-gray-500 hover:text-indigo-600 hover:border-indigo-300">
+                  <button type="button" onClick={() => onDay(d)} className="w-full py-2.5 rounded-xl border-2 border-dashed border-line text-sm font-semibold text-gray-500 hover:text-brand-600 hover:border-brand-300">
                     Nothing booked yet · Grab a seat
                   </button>
                 )
@@ -157,23 +157,23 @@ function Block({ p, dim, past, onClick, delay, where, wide }: { p: Placed; dim: 
       className={`wb-pop block w-full text-left rounded-xl bg-gradient-to-br ${cardGradient(p.ev)} text-white shadow-sm hover:scale-[1.03] hover:shadow-lg transition-all ${wide ? 'px-3 py-2.5' : 'px-2 py-1.5'} ${dim ? 'opacity-20 pointer-events-none' : past ? 'opacity-70' : ''}`}
       style={{ animationDelay: `${delay}ms` }}
       title={`${p.ev.title} · ${m.label}`}>
-      <span className={`block font-bold opacity-90 ${wide ? 'text-xs' : 'text-[10px]'}`}>
+      <span className={`block font-semibold opacity-90 ${wide ? 'text-xs' : 'text-[10px]'}`}>
         {prettyTime(p.slot.start_time)}–{prettyTime(p.slot.end_time)}{where ? ` · ${where}` : ''}
       </span>
-      <span className={`block font-black leading-tight ${wide ? 'text-sm' : 'text-xs line-clamp-2'}`}>{m.emoji} {p.ev.title}</span>
-      {wide && access !== 'open' && <span className="mt-1 inline-block px-1.5 py-0.5 rounded-full bg-white/25 text-[10px] font-black uppercase tracking-wider">{m.short}</span>}
+      <span className={`block font-semibold leading-tight ${wide ? 'text-sm' : 'text-xs line-clamp-2'}`}>{m.emoji} {p.ev.title}</span>
+      {wide && access !== 'open' && <span className="mt-1 inline-block px-1.5 py-0.5 rounded-full bg-white/25 text-[10px] font-semibold uppercase tracking-wider">{m.short}</span>}
     </button>
   );
 }
 
 function SeatPill({ s }: { s: DaySeats }): JSX.Element {
-  if (s.blocked) return <span className="inline-block px-2 py-1 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200 text-[11px] font-black">Booked out</span>;
+  if (s.blocked) return <span className="inline-block px-2 py-1 rounded-full bg-flame-100 text-flame-700 dark:bg-flame-500/20 dark:text-flame-200 text-[11px] font-semibold">Booked out</span>;
   const pct = s.total > 0 ? s.free / s.total : 0;
   const cls = pct <= 0.15
     ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200'
     : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200';
   return (
-    <span className={`inline-block px-2 py-1 rounded-full text-[11px] font-black tabular-nums ${cls}`}>
+    <span className={`inline-block px-2 py-1 rounded-full text-[11px] font-semibold tabular-nums ${cls}`}>
       {s.free} of {s.total} free
     </span>
   );

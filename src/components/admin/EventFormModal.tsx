@@ -401,13 +401,13 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
   // ── JSX ─────────────────────────────────────────────────────────
   return (
     <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-      <div className="bg-white dark:bg-slate-800 rounded-lg max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="bg-white dark:bg-tint rounded-lg max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center flex-shrink-0">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+        <div className="px-6 py-4 border-b border-line flex justify-between items-center flex-shrink-0">
+          <h2 className="text-xl font-semibold text-ink">
             {isEditing ? 'Edit Event' : 'Create New Event'}
           </h2>
-          <button onClick={onClose} className="text-gray-400 dark:text-gray-500 hover:text-gray-500 dark:hover:text-gray-300">
+          <button onClick={onClose} className="text-mute hover:text-gray-500 dark:hover:text-gray-300">
             <X className="h-6 w-6" />
           </button>
         </div>
@@ -427,7 +427,7 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
 
           {/* ── Title ─────────────────────────────────────────── */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-mute mb-1">
               Event Title <span className="text-red-500">*</span>
             </label>
             <input
@@ -435,16 +435,16 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
               value={form.title}
               onChange={(e) => updateField('title', e.target.value)}
               placeholder="e.g., Vibe Coding Workshop"
-              className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+              className="w-full rounded-md border-line dark:bg-canvas dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
               required
             />
           </div>
 
           {/* ── Expected Guests ─────────────────────────────────────── */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-mute mb-1">
               <Users className="inline w-4 h-4 mr-1" />
-              Expected Guests <span className="text-gray-400 dark:text-gray-500 font-normal">(for seat reservation)</span>
+              Expected Guests <span className="text-mute font-normal">(for seat reservation)</span>
             </label>
             <input
               type="number"
@@ -452,48 +452,48 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
               value={form.expected_guests}
               onChange={(e) => updateField('expected_guests', parseInt(e.target.value) || 0)}
               placeholder="0"
-              className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+              className="w-full rounded-md border-line dark:bg-canvas dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
             />
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Number of expected attendees. This will reserve seats in the calendar.</p>
+            <p className="text-xs text-mute mt-1">Number of expected attendees. This will reserve seats in the calendar.</p>
           </div>
 
           {/* ── Event Dates & Times (Multiple) ──────────────────────── */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="block text-sm font-medium text-mute mb-2">
               <Calendar className="inline w-4 h-4 mr-1" />
               Event Dates & Times <span className="text-red-500">*</span>
             </label>
             <div className="space-y-3">
               {form.eventDates.map((eventDate: EventDate, index: number) => (
-                <div key={index} className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 bg-gray-50 dark:bg-slate-700/50 rounded-lg border border-gray-200 dark:border-slate-600">
+                <div key={index} className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 bg-gray-50 dark:bg-slate-700/50 rounded-lg border border-line">
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Date</label>
+                    <label className="block text-xs font-medium text-mute mb-1">Date</label>
                     <input
                       type="date"
                       value={eventDate.date}
                       onChange={(e) => updateEventDate(index, 'date', e.target.value)}
-                      className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                      className="w-full rounded-md border-line dark:bg-canvas dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
                       required
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Start Time</label>
+                    <label className="block text-xs font-medium text-mute mb-1">Start Time</label>
                     <input
                       type="time"
                       value={eventDate.start_time}
                       onChange={(e) => updateEventDate(index, 'start_time', e.target.value)}
-                      className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                      className="w-full rounded-md border-line dark:bg-canvas dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
                       required
                     />
                   </div>
                   <div className="flex gap-2">
                     <div className="flex-1">
-                      <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">End Time</label>
+                      <label className="block text-xs font-medium text-mute mb-1">End Time</label>
                       <input
                         type="time"
                         value={eventDate.end_time}
                         onChange={(e) => updateEventDate(index, 'end_time', e.target.value)}
-                        className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
+                        className="w-full rounded-md border-line dark:bg-canvas dark:text-white shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm"
                         required
                       />
                     </div>
@@ -523,7 +523,7 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
           {/* ── Organizer + contact row ───────────────────────── */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-mute mb-1">
                 <User className="inline w-4 h-4 mr-1" />
                 Organizer Name
               </label>
@@ -532,11 +532,11 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
                 value={form.organizer}
                 onChange={(e) => updateField('organizer', e.target.value)}
                 placeholder="John Doe"
-                className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                className="w-full rounded-md border-line dark:bg-canvas dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-mute mb-1">
                 <Building2 className="inline w-4 h-4 mr-1" />
                 Organization
               </label>
@@ -545,13 +545,13 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
                 value={form.organization}
                 onChange={(e) => updateField('organization', e.target.value)}
                 placeholder="Your organization name"
-                className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                className="w-full rounded-md border-line dark:bg-canvas dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-mute mb-1">
                 <Mail className="inline w-4 h-4 mr-1" />
                 Contact Email
               </label>
@@ -560,11 +560,11 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
                 value={form.contact_email}
                 onChange={(e) => updateField('contact_email', e.target.value)}
                 placeholder="hello@example.com"
-                className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                className="w-full rounded-md border-line dark:bg-canvas dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-mute mb-1">
                 <Phone className="inline w-4 h-4 mr-1" />
                 Contact Phone
               </label>
@@ -573,14 +573,14 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
                 value={form.contact_phone}
                 onChange={(e) => updateField('contact_phone', e.target.value)}
                 placeholder="+63 XXX XXX XXXX"
-                className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                className="w-full rounded-md border-line dark:bg-canvas dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
               />
             </div>
           </div>
 
           {/* ── Description ───────────────────────────────────── */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-mute mb-1">
               Description
             </label>
             <textarea
@@ -588,13 +588,13 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
               onChange={(e) => updateField('description', e.target.value)}
               rows={4}
               placeholder="Describe the event, what attendees will experience..."
-              className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+              className="w-full rounded-md border-line dark:bg-canvas dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
             />
           </div>
 
           {/* ── Poster URL + preview ──────────────────────────── */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-mute mb-1">
               <Image className="inline w-4 h-4 mr-1" />
               Event Poster
             </label>
@@ -608,9 +608,9 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
                   value="url"
                   checked={posterSource === 'url'}
                   onChange={() => handlePosterSourceChange('url')}
-                  className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 dark:border-slate-600 dark:bg-slate-900"
+                  className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-line dark:bg-canvas"
                 />
-                <span className="text-sm text-gray-700 dark:text-gray-300">External URL</span>
+                <span className="text-sm text-mute">External URL</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -619,9 +619,9 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
                   value="upload"
                   checked={posterSource === 'upload'}
                   onChange={() => handlePosterSourceChange('upload')}
-                  className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 dark:border-slate-600 dark:bg-slate-900"
+                  className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-line dark:bg-canvas"
                 />
-                <span className="text-sm text-gray-700 dark:text-gray-300">Upload to Supabase</span>
+                <span className="text-sm text-mute">Upload to Supabase</span>
               </label>
             </div>
 
@@ -633,9 +633,9 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
                   value={form.poster_url}
                   onChange={(e) => updateField('poster_url', e.target.value)}
                   placeholder="https://example.com/poster.jpg"
-                  className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                  className="w-full rounded-md border-line dark:bg-canvas dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
                 />
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Link to an image hosted elsewhere (Facebook, Google Drive, etc.)</p>
+                <p className="text-xs text-mute mt-1">Link to an image hosted elsewhere (Facebook, Google Drive, etc.)</p>
               </>
             )}
 
@@ -651,14 +651,14 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
                       if (file) handleImageUpload(file);
                     }}
                     disabled={uploadingImage}
-                    className="w-full text-sm text-gray-500 dark:text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary-50 dark:file:bg-primary-900/30 file:text-primary-700 dark:file:text-primary-300 hover:file:bg-primary-100 dark:hover:file:bg-primary-900/50 disabled:opacity-50"
+                    className="w-full text-sm text-mute file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary-50 dark:file:bg-primary-900/30 file:text-primary-700 dark:file:text-primary-300 hover:file:bg-primary-100 dark:hover:file:bg-primary-900/50 disabled:opacity-50"
                   />
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">JPEG, PNG, WebP, or GIF (max 5MB)</p>
+                  <p className="text-xs text-mute mt-1">JPEG, PNG, WebP, or GIF (max 5MB)</p>
                 </div>
                 
                 {/* Upload progress */}
                 {uploadingImage && (
-                  <div className="mt-2 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                  <div className="mt-2 flex items-center gap-2 text-sm text-mute">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>Uploading... {uploadProgress}%</span>
                   </div>
@@ -672,14 +672,14 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
                 src={form.poster_url}
                 alt="Poster preview"
                 onError={() => setPosterPreviewError(true)}
-                className="mt-2 w-full max-h-48 object-cover rounded-md border border-gray-200 dark:border-slate-600"
+                className="mt-2 w-full max-h-48 object-cover rounded-md border border-line"
               />
             )}
           </div>
 
           {/* ── Registration link ─────────────────────────────── */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-mute mb-1">
               <Link2 className="inline w-4 h-4 mr-1" />
               Registration Link
             </label>
@@ -688,14 +688,14 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
               value={form.registration_link}
               onChange={(e) => updateField('registration_link', e.target.value)}
               placeholder="Google Form, Eventbrite, or Facebook event link"
-              className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+              className="w-full rounded-md border-line dark:bg-canvas dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
             />
           </div>
 
           {/* ── Facebook Post URL ─────────────────────────────── */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              <Link2 className="inline w-4 h-4 mr-1 text-blue-600" />
+            <label className="block text-sm font-medium text-mute mb-1">
+              <Link2 className="inline w-4 h-4 mr-1 text-brand-600" />
               Facebook Post URL
             </label>
             <input
@@ -703,15 +703,15 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
               value={form.facebook_post_url}
               onChange={(e) => updateField('facebook_post_url', e.target.value)}
               placeholder="https://www.facebook.com/yourpage/posts/..."
-              className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+              className="w-full rounded-md border-line dark:bg-canvas dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
             />
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Link to the Facebook post for this event</p>
+            <p className="text-xs text-mute mt-1">Link to the Facebook post for this event</p>
           </div>
 
           {/* ── Facebook Page Name ─────────────────────────────── */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              <Link2 className="inline w-4 h-4 mr-1 text-blue-600" />
+            <label className="block text-sm font-medium text-mute mb-1">
+              <Link2 className="inline w-4 h-4 mr-1 text-brand-600" />
               Facebook Page/Profile Name
             </label>
             <input
@@ -719,25 +719,25 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
               value={form.facebook_page}
               onChange={(e) => updateField('facebook_page', e.target.value)}
               placeholder="Digital Creatives Hub"
-              className="w-full rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+              className="w-full rounded-md border-line dark:bg-canvas dark:text-white dark:placeholder-slate-400 shadow-sm focus:border-primary-500 focus:ring-primary-500"
             />
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Facebook page or profile name for easier contact</p>
+            <p className="text-xs text-mute mt-1">Facebook page or profile name for easier contact</p>
           </div>
 
           {/* ── Who can come + where (migration 080) ─────────────────── */}
           {spaces && (
-            <div className="rounded-2xl border border-violet-100 dark:border-slate-700 bg-gradient-to-br from-violet-50/60 to-amber-50/40 dark:from-slate-800 dark:to-slate-800 p-4 space-y-4">
+            <div className="rounded-2xl border border-brand-100 dark:border-line bg-brand-50/60 dark:bg-tint p-4 space-y-4">
               <div>
-                <span className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Who can come?</span>
+                <span className="block text-sm font-medium text-mute mb-2">Who can come?</span>
                 <div className="grid grid-cols-3 gap-2">
                   {(['open', 'exclusive', 'team'] as const).map((a) => {
                     const m = ACCESS_META[a];
                     const on = form.access === a;
                     return (
                       <button key={a} type="button" onClick={() => updateField('access', a)}
-                        className={`rounded-xl px-3 py-2.5 text-left transition-all border ${on ? `bg-gradient-to-br ${m.gradient} text-white border-transparent shadow-md scale-[1.02]` : 'bg-white dark:bg-slate-900 border-gray-200 dark:border-slate-600 hover:border-violet-300'}`}>
+                        className={`rounded-xl px-3 py-2.5 text-left transition-all border ${on ? `bg-gradient-to-br ${m.gradient} text-white border-transparent shadow-md scale-[1.02]` : 'bg-white dark:bg-canvas border-line hover:border-brand-300'}`}>
                         <span className="text-lg" aria-hidden="true">{m.emoji}</span>
-                        <span className={`block text-sm font-bold ${on ? '' : 'text-gray-800 dark:text-gray-100'}`}>{m.short}</span>
+                        <span className={`block text-sm font-semibold ${on ? '' : 'text-ink'}`}>{m.short}</span>
                       </button>
                     );
                   })}
@@ -745,11 +745,11 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
               </div>
               {form.access !== 'team' && (
                 <div>
-                  <span className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">What kind?</span>
+                  <span className="block text-sm font-medium text-mute mb-2">What kind?</span>
                   <div className="flex flex-wrap gap-2">
                     {GATHERING_KINDS.map((k) => (
                       <button key={k.value} type="button" onClick={() => updateField('gathering_type', form.gathering_type === k.value ? '' : k.value)}
-                        className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${form.gathering_type === k.value ? 'bg-violet-600 text-white border-transparent' : 'bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-slate-600 hover:border-violet-300'}`}>
+                        className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all ${form.gathering_type === k.value ? 'bg-brand-600 text-white border-transparent' : 'bg-white dark:bg-canvas text-gray-700 dark:text-gray-200 border-line hover:border-brand-300'}`}>
                         {k.emoji} {k.value}
                       </button>
                     ))}
@@ -757,11 +757,11 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
                 </div>
               )}
               <div>
-                <span className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Where in the Hub?</span>
+                <span className="block text-sm font-medium text-mute mb-2">Where in the Hub?</span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <button type="button" onClick={() => updateField('venue_id', '')}
-                    className={`rounded-xl px-3 py-2.5 text-left text-sm border transition-all ${!form.venue_id ? 'border-violet-500 bg-white dark:bg-slate-900 ring-2 ring-violet-500/20' : 'border-gray-200 dark:border-slate-600 bg-white/70 dark:bg-slate-900/60 hover:border-violet-300'}`}>
-                    <span className="block font-bold text-gray-800 dark:text-gray-100">Not set</span>
+                    className={`rounded-xl px-3 py-2.5 text-left text-sm border transition-all ${!form.venue_id ? 'border-brand-500 bg-white dark:bg-canvas ring-2 ring-brand-500/20' : 'border-line bg-white/70 dark:bg-canvas/60 hover:border-brand-300'}`}>
+                    <span className="block font-semibold text-ink">Not set</span>
                     <span className="block text-xs text-gray-500">Decide later</span>
                   </button>
                   {spaces.map((s) => {
@@ -769,17 +769,17 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
                     const c = spaceColor(s.color);
                     return (
                       <button key={s.id} type="button" onClick={() => updateField('venue_id', s.id)}
-                        className={`relative overflow-hidden rounded-xl px-3 py-2.5 text-left text-sm border transition-all ${on ? 'border-violet-500 bg-white dark:bg-slate-900 ring-2 ring-violet-500/20 scale-[1.02]' : 'border-gray-200 dark:border-slate-600 bg-white/70 dark:bg-slate-900/60 hover:border-violet-300'}`}>
+                        className={`relative overflow-hidden rounded-xl px-3 py-2.5 text-left text-sm border transition-all ${on ? 'border-brand-500 bg-white dark:bg-canvas ring-2 ring-brand-500/20 scale-[1.02]' : 'border-line bg-white/70 dark:bg-canvas/60 hover:border-brand-300'}`}>
                         <span className={`absolute inset-x-0 top-0 h-1 ${c.bar}`} />
-                        <span className="block font-bold text-gray-800 dark:text-gray-100">{s.name}</span>
-                        <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">{s.area}</span>
+                        <span className="block font-semibold text-ink">{s.name}</span>
+                        <span className="block text-xs text-mute truncate">{s.area}</span>
                       </button>
                     );
                   })}
                 </div>
                 {clashes.length > 0 && (
                   <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-400/40 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
-                    <p className="font-bold">⚠️ Heads up: this overlaps with</p>
+                    <p className="font-semibold">⚠️ Heads up: this overlaps with</p>
                     <ul className="mt-1 space-y-0.5">
                       {clashes.map((c, i) => <li key={i}>• {c.title} ({c.space}, {c.when})</li>)}
                     </ul>
@@ -794,7 +794,7 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
               on the public calendar. Explicit choice instead of the old
               keyword-guessing, which is why colors used to look random. */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Category</label>
+            <label className="block text-sm font-medium text-mute mb-2">Category</label>
             <div className="flex flex-wrap gap-2">
               {EVENT_CATEGORY_OPTIONS.map((opt) => {
                 const style = getEventCategoryStyle(opt.value);
@@ -825,18 +825,18 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
                 type="checkbox"
                 checked={form.is_featured}
                 onChange={(e) => updateField('is_featured', e.target.checked)}
-                className="h-4 w-4 text-amber-600 focus:ring-amber-500 border-gray-300 dark:border-slate-600 dark:bg-slate-900 rounded"
+                className="h-4 w-4 text-amber-600 focus:ring-amber-500 border-line dark:bg-canvas rounded"
               />
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Feature this event</span>
+              <span className="text-sm font-medium text-mute">Feature this event</span>
             </label>
 
             {/* Status */}
             <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Status:</span>
+              <span className="text-sm font-medium text-mute">Status:</span>
               <select
                 value={form.status}
                 onChange={(e) => updateField('status', e.target.value as typeof form.status)}
-                className="rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500"
+                className="rounded-md border-line dark:bg-canvas dark:text-white shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500"
               >
                 <option value="published">Published</option>
                 <option value="draft">Draft</option>
@@ -847,11 +847,11 @@ export default function EventFormModal({ event, onClose, onSaved, prefill }: Eve
         </form>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-gray-200 dark:border-slate-700 flex justify-between flex-shrink-0">
+        <div className="px-6 py-4 border-t border-line flex justify-between flex-shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-md text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700"
+            className="px-4 py-2 border border-line rounded-md text-mute hover:bg-gray-50 dark:hover:bg-slate-700"
           >
             Cancel
           </button>

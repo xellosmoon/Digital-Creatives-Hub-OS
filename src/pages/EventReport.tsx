@@ -38,9 +38,9 @@ function presetRange(preset: Exclude<Preset, 'custom'>): EventReportRange {
 }
 
 const TIMING_STYLE: Record<string, string> = {
-  completed: 'bg-gray-100 text-gray-700 dark:bg-slate-700 dark:text-gray-300',
+  completed: 'bg-gray-100 text-mute dark:bg-slate-700',
   upcoming: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
-  happening: 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300',
+  happening: 'bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300',
 };
 
 /**
@@ -84,12 +84,12 @@ export default function EventReport(): JSX.Element {
   };
 
   const cards = [
-    { label: 'Events', value: summary.totalEvents, icon: CalendarCheck, tint: 'from-violet-500 to-indigo-600' },
-    { label: 'Completed', value: summary.completed, icon: ClipboardList, tint: 'from-slate-500 to-slate-700' },
-    { label: 'Upcoming', value: summary.upcoming + summary.happening, icon: CalendarClock, tint: 'from-emerald-500 to-teal-600' },
-    { label: 'Check-ins', value: summary.checkIns, icon: UserCheck, tint: 'from-amber-500 to-orange-600' },
-    { label: 'Unique people', value: summary.uniqueAttendees, icon: Users, tint: 'from-fuchsia-500 to-pink-600' },
-    { label: 'Cancelled', value: summary.cancelled, icon: Ban, tint: 'from-rose-500 to-red-600' },
+    { label: 'Events', value: summary.totalEvents, icon: CalendarCheck, tint: 'from-brand-600 to-brand-600' },
+    { label: 'Completed', value: summary.completed, icon: ClipboardList, tint: 'from-slate-500 to-slate-500' },
+    { label: 'Upcoming', value: summary.upcoming + summary.happening, icon: CalendarClock, tint: 'from-emerald-600 to-emerald-600' },
+    { label: 'Check-ins', value: summary.checkIns, icon: UserCheck, tint: 'from-orange-500 to-orange-500' },
+    { label: 'Unique people', value: summary.uniqueAttendees, icon: Users, tint: 'from-brand-600 to-brand-600' },
+    { label: 'Cancelled', value: summary.cancelled, icon: Ban, tint: 'from-flame-600 to-flame-600' },
   ];
 
   return (
@@ -98,19 +98,19 @@ export default function EventReport(): JSX.Element {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3 mb-1">
-            <Link to="/admin/events" className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300">
+            <Link to="/admin/events" className="text-mute hover:text-gray-600 dark:hover:text-gray-300">
               <ArrowLeft className="h-5 w-5" />
             </Link>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Event Report</h1>
+            <h1 className="text-3xl font-semibold text-ink">Event Report</h1>
           </div>
-          <p className="ml-8 text-gray-600 dark:text-gray-400">
+          <p className="ml-8 text-mute">
             {rangeLabel(range)} · by event date · drafts not included
           </p>
         </div>
         <button
           onClick={handleExport}
           disabled={loading}
-          className="inline-flex items-center px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-[#0C2340] to-fuchsia-600 hover:from-indigo-700 hover:to-fuchsia-700 shadow-sm disabled:opacity-50 transition-all"
+          className="inline-flex items-center px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-brand-800 hover:bg-brand-700 shadow-sm disabled:opacity-50 transition-all"
         >
           <Download className="h-4 w-4 mr-2" /> Export CSV
         </button>
@@ -124,8 +124,8 @@ export default function EventReport(): JSX.Element {
             onClick={() => setPreset(p.key)}
             className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all ${
               preset === p.key
-                ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-md scale-105'
-                : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-600 hover:bg-gray-50 dark:hover:bg-slate-700'
+                ? 'bg-brand-600 text-white shadow-md scale-105'
+                : 'bg-white dark:bg-tint text-mute border border-line hover:bg-gray-50 dark:hover:bg-slate-700'
             }`}
           >
             {p.label}
@@ -145,7 +145,7 @@ export default function EventReport(): JSX.Element {
         <button
           onClick={() => setCategory('all')}
           className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
-            category === 'all' ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900' : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-slate-600'
+            category === 'all' ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900' : 'bg-white dark:bg-tint text-mute border-line'
           }`}
         >
           All categories
@@ -170,33 +170,33 @@ export default function EventReport(): JSX.Element {
       {/* Summary */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-2xl bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700 shadow-sm p-4">
+          <div key={c.label} className="rounded-2xl bg-white dark:bg-tint border border-line shadow-sm p-4">
             <div className={`inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br ${c.tint} text-white mb-2`}>
               <c.icon className="h-5 w-5" />
             </div>
-            <p className="text-2xl font-extrabold text-gray-900 dark:text-white">{loading ? '–' : c.value}</p>
-            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{c.label}</p>
+            <p className="text-2xl font-semibold text-ink">{loading ? '–' : c.value}</p>
+            <p className="text-xs font-medium text-mute">{c.label}</p>
           </div>
         ))}
       </div>
 
-      <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+      <p className="mb-3 text-xs text-mute">
         Check-ins only count visitors who picked the event at the check-in kiosk. Expected guests total: <span className="font-semibold">{summary.expectedGuests}</span>.
       </p>
 
       {/* Table */}
-      <div className="rounded-2xl bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700 shadow-sm overflow-hidden">
+      <div className="rounded-2xl bg-white dark:bg-tint border border-line shadow-sm overflow-hidden">
         {loading ? (
           <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-gray-400" /></div>
         ) : rows.length === 0 ? (
           <div className="text-center py-16">
             <CalendarCheck className="h-10 w-10 text-gray-300 dark:text-slate-600 mx-auto mb-2" />
-            <p className="text-gray-500 dark:text-gray-400">No events in this period</p>
+            <p className="text-mute">No events in this period</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-slate-900/50 text-left text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <thead className="bg-gray-50 dark:bg-canvas/50 text-left text-xs uppercase tracking-wide text-mute">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Event</th>
                   <th className="px-4 py-3 font-semibold">Dates</th>
@@ -213,32 +213,32 @@ export default function EventReport(): JSX.Element {
                   return (
                     <tr key={r.id} className={r.status === 'cancelled' ? 'opacity-60' : ''}>
                       <td className="px-4 py-3 align-top">
-                        <p className="font-semibold text-gray-900 dark:text-white max-w-xs">{r.title}</p>
-                        <span className={`inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${style.chip} ${style.text}`}>
+                        <p className="font-semibold text-ink max-w-xs">{r.title}</p>
+                        <span className={`inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${style.chip} ${style.text}`}>
                           {getEventCategoryLabel(r.category)}
                         </span>
                       </td>
-                      <td className="px-4 py-3 align-top text-gray-700 dark:text-gray-300 whitespace-nowrap">
+                      <td className="px-4 py-3 align-top text-mute whitespace-nowrap">
                         {formatDateLines(r.dates).map((line, i) => <div key={i}>{line}</div>)}
                       </td>
-                      <td className="px-4 py-3 align-top text-gray-700 dark:text-gray-300">
+                      <td className="px-4 py-3 align-top text-mute">
                         <div>{r.organization || r.organizer || '—'}</div>
-                        {r.organization && r.organizer && <div className="text-xs text-gray-500 dark:text-gray-400">{r.organizer}</div>}
+                        {r.organization && r.organizer && <div className="text-xs text-mute">{r.organizer}</div>}
                       </td>
-                      <td className="px-4 py-3 align-top text-right text-gray-700 dark:text-gray-300">{r.expectedGuests ?? '—'}</td>
-                      <td className="px-4 py-3 align-top text-right font-semibold text-gray-900 dark:text-white">
+                      <td className="px-4 py-3 align-top text-right text-mute">{r.expectedGuests ?? '—'}</td>
+                      <td className="px-4 py-3 align-top text-right font-semibold text-ink">
                         {upcoming ? '—' : r.checkIns}
                         {!upcoming && r.expectedGuests ? (
-                          <div className="text-xs font-normal text-gray-500 dark:text-gray-400">
+                          <div className="text-xs font-normal text-mute">
                             {Math.round((r.uniqueAttendees / r.expectedGuests) * 100)}% of expected
                           </div>
                         ) : null}
                       </td>
                       <td className="px-4 py-3 align-top">
                         {r.status === 'cancelled' ? (
-                          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">Cancelled</span>
+                          <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">Cancelled</span>
                         ) : (
-                          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${TIMING_STYLE[r.timing]}`}>{timingLabel(r.timing)}</span>
+                          <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${TIMING_STYLE[r.timing]}`}>{timingLabel(r.timing)}</span>
                         )}
                       </td>
                     </tr>

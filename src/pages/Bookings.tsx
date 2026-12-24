@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import PageHeader from '../components/shared/PageHeader';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { format } from 'date-fns';
@@ -7,11 +8,13 @@ import {
   User, Mail, Phone, FileText, Users, Info, Building2,
   Package, Star, Laptop, X,
   Coffee, Palette, Film, Camera, CheckCircle, AlertCircle,
-  Zap, Shield, Monitor, Sparkles, BookOpen, PartyPopper,
+  Zap, Shield, Monitor, BookOpen, PartyPopper,
   Sunrise, Sun, Sunset, Briefcase, ChevronDown, ChevronUp,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { supabase } from '../lib/supabase';
+import { burstConfetti } from '../lib/confetti';
+import BrandedLoader from '../components/shared/BrandedLoader';
 import { calculatePackagePrice, formatPeso, isPricingDisabled } from '../lib/hubPricingEngine';
 import { calculateTotalRate, computeDurationHours, formatPeso as formatPesoGadgets, PRICING_ENABLED as GADGETS_PRICING_ENABLED } from '../lib/pricingEngine';
 import type { RentalPackage, HubPriceEstimate, PackageRequiredAsset, Purpose } from '../types/hub';
@@ -35,10 +38,10 @@ const HOURS = Array.from({ length: 24 }, (_, i) => {
 //    isn't offered yet: it would need start/end to span two calendar dates,
 //    which the seat-availability and pricing logic here isn't set up for.
 const TIME_PRESETS = [
-  { key: 'morning', label: 'Morning', start: '08:00', end: '12:00', icon: Sunrise, gradient: 'from-amber-400 to-orange-500', border: 'border-amber-500', ring: 'ring-amber-500/20' },
-  { key: 'afternoon', label: 'Afternoon', start: '13:00', end: '17:00', icon: Sun, gradient: 'from-sky-400 to-blue-500', border: 'border-sky-500', ring: 'ring-sky-500/20' },
-  { key: 'fullday', label: 'Full Office Day', start: '09:00', end: '17:00', icon: Briefcase, gradient: 'from-[#0C2340] to-indigo-600', border: 'border-indigo-600', ring: 'ring-indigo-600/20' },
-  { key: 'evening', label: 'Evening', start: '17:00', end: '21:00', icon: Sunset, gradient: 'from-fuchsia-500 to-purple-600', border: 'border-fuchsia-500', ring: 'ring-fuchsia-500/20' },
+  { key: 'morning', label: 'Morning', start: '08:00', end: '12:00', icon: Sunrise, gradient: 'from-orange-500 to-orange-500', border: 'border-orange-500', ring: 'ring-amber-500/20' },
+  { key: 'afternoon', label: 'Afternoon', start: '13:00', end: '17:00', icon: Sun, gradient: 'from-brand-500 to-brand-500', border: 'border-brand-500', ring: 'ring-brand-500/20' },
+  { key: 'fullday', label: 'Full Office Day', start: '09:00', end: '17:00', icon: Briefcase, gradient: 'from-brand-600 to-brand-600', border: 'border-brand-600', ring: 'ring-brand-600/20' },
+  { key: 'evening', label: 'Evening', start: '17:00', end: '21:00', icon: Sunset, gradient: 'from-flame-600 to-flame-600', border: 'border-flame-600', ring: 'ring-brand-500/20' },
 ] as const;
 
 // ── Package visual mapping ─────────────────────────────────────────
@@ -51,30 +54,30 @@ const PKG_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   production_access: Camera,
 };
 const PKG_GRAD: Record<string, string> = {
-  coworking_hourly: 'from-sky-500 to-blue-600',
-  student_pass: 'from-emerald-400 to-teal-600',
-  coworker_lite: 'from-amber-400 to-orange-500',
-  weekend_creator: 'from-pink-400 to-rose-500',
-  creative_suite: 'from-[#0C2340] to-purple-600',
-  production_access: 'from-indigo-500 to-blue-600',
+  coworking_hourly: 'from-brand-600 to-brand-600',
+  student_pass: 'from-emerald-600 to-emerald-600',
+  coworker_lite: 'from-orange-500 to-orange-500',
+  weekend_creator: 'from-flame-600 to-flame-600',
+  creative_suite: 'from-brand-800 to-brand-800',
+  production_access: 'from-brand-500 to-brand-500',
 };
 // Selected-state border/ring color for each package, matching its own
 // gradient identity above instead of one uniform navy highlight everywhere.
 const PKG_RING: Record<string, { border: string; ring: string }> = {
-  coworking_hourly: { border: 'border-sky-500', ring: 'ring-sky-500/20' },
+  coworking_hourly: { border: 'border-brand-500', ring: 'ring-brand-500/20' },
   student_pass: { border: 'border-emerald-500', ring: 'ring-emerald-500/20' },
   coworker_lite: { border: 'border-amber-500', ring: 'ring-amber-500/20' },
-  weekend_creator: { border: 'border-rose-500', ring: 'ring-rose-500/20' },
-  creative_suite: { border: 'border-purple-500', ring: 'ring-purple-500/20' },
-  production_access: { border: 'border-indigo-500', ring: 'ring-indigo-500/20' },
+  weekend_creator: { border: 'border-flame-500', ring: 'ring-flame-500/20' },
+  creative_suite: { border: 'border-brand-500', ring: 'ring-brand-500/20' },
+  production_access: { border: 'border-brand-500', ring: 'ring-brand-500/20' },
 };
 const PKG_PATTERN: Record<string, string> = {
-  coworking_hourly: 'bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-sky-500/5 via-transparent to-transparent',
+  coworking_hourly: 'bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-brand-500/5 via-transparent to-transparent',
   student_pass: 'bg-[radial-gradient(circle_at_bottom_left,_var(--tw-gradient-stops))] from-emerald-500/5 via-transparent to-transparent',
-  coworker_lite: 'bg-[linear-gradient(45deg,_var(--tw-gradient-stops))] from-amber-500/5 via-transparent to-orange-500/5',
-  weekend_creator: 'bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-pink-500/5 via-transparent to-transparent',
-  creative_suite: 'bg-[linear-gradient(135deg,_var(--tw-gradient-stops))] from-violet-500/5 via-transparent to-purple-500/5',
-  production_access: 'bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-indigo-500/5 via-transparent to-transparent',
+  coworker_lite: 'bg-[linear-gradient(45deg,_var(--tw-gradient-stops))] from-amber-500/5 to-amber-500/5',
+  weekend_creator: 'bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-flame-500/5 via-transparent to-transparent',
+  creative_suite: 'bg-[linear-gradient(135deg,_var(--tw-gradient-stops))] from-brand-500/5 to-brand-500/5',
+  production_access: 'bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-brand-500/5 via-transparent to-transparent',
 };
 
 // ── Step metadata ──────────────────────────────────────────────────
@@ -452,6 +455,7 @@ export default function Bookings(): JSX.Element {
         package: { name: pkg.name },
       });
       setStep('ticket');
+      burstConfetti();
     } catch (err: unknown) {
       const errorMessage = err instanceof Error
         ? err.message
@@ -476,8 +480,8 @@ export default function Bookings(): JSX.Element {
   // ── Loading state ─────────────────────────────────────────────────
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-white to-violet-50">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0C2340]" />
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <BrandedLoader size="lg" />
       </div>
     );
   }
@@ -490,13 +494,13 @@ export default function Bookings(): JSX.Element {
         <Helmet>
           <title>Booking Confirmed - Digital Creatives Hub Iligan</title>
         </Helmet>
-        <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-blue-50 flex items-center justify-center p-4">
+        <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
           <div className="w-full max-w-md space-y-4">
             <BookingTicket booking={ticketData} />
             <button
               type="button"
               onClick={handleBookAnother}
-              className="w-full px-6 py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-[#0C2340] to-fuchsia-600 hover:from-indigo-700 hover:to-fuchsia-700 shadow-lg shadow-violet-200 transition-all duration-300"
+              className="w-full px-6 py-3 rounded-xl text-sm font-semibold text-white bg-brand-800 hover:bg-brand-700 shadow-lg shadow-black/5 transition-all duration-300"
             >
               Book Another Space
             </button>
@@ -515,26 +519,12 @@ export default function Bookings(): JSX.Element {
         <title>Book a Space - Digital Creatives Hub Iligan</title>
         <meta name="description" content="Book your space at Digital Creatives Hub Iligan. Choose from hourly, daily, and package options for individuals and groups." />
       </Helmet>
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-blue-50">
-      {/* ── Gradient hero strip ── */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-[#0C2340] via-indigo-700 to-fuchsia-600 text-white">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-br from-fuchsia-400/30 to-violet-400/30 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4" />
-        <div className="absolute bottom-0 left-0 w-48 h-48 bg-gradient-to-br from-sky-400/20 to-blue-400/20 rounded-full blur-3xl translate-y-1/2 -translate-x-1/4" />
-        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-          <div className="flex items-center gap-3 mb-2">
-            <Sparkles className="h-6 w-6 text-amber-300" />
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Book Your Spot</h1>
-          </div>
-          <p className="text-violet-200 text-sm sm:text-base max-w-lg">
-            Reserve a seat at the Digital Creatives Hub — no account needed.
-            Pick a package, choose your time, and you&apos;re in.
-          </p>
-        </div>
-      </div>
+      <div className="min-h-screen bg-canvas">
+      <PageHeader width="max-w-5xl" title="Book your spot" sub="Pick a package, choose your time, and you're in. No account needed." />
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 pb-16">
-        {/* ── Step indicator (glassmorphism card) ── */}
-        <div className="bg-white/80 dark:bg-slate-800/80 backdrop-blur-xl rounded-2xl shadow-lg shadow-violet-100/50 dark:shadow-violet-900/20 border border-white/60 dark:border-slate-700/60 px-4 sm:px-6 py-4 mb-8">
+      <div className="mx-auto w-full max-w-5xl px-5 pb-12 sm:px-8 xl:px-0">
+        {/* ── Step indicator ── */}
+        <div className="mb-8 border-y border-line py-5">
           <div className="flex items-center justify-between">
             {STEP_META.map((s, i) => {
               const done = i < stepIdx;
@@ -542,17 +532,17 @@ export default function Bookings(): JSX.Element {
               return (
                 <div key={s.key} className="flex items-center flex-1">
                   {i > 0 && (
-                    <div className={`hidden sm:block flex-1 h-0.5 mx-2 rounded transition-colors duration-500 ${done ? 'bg-[#0C2340]' : 'bg-gray-200 dark:bg-slate-600'}`} />
+                    <div className={`hidden sm:block flex-1 h-0.5 mx-2 rounded transition-colors duration-500 ${done ? 'bg-brand-800' : 'bg-gray-200 dark:bg-slate-600'}`} />
                   )}
                   <div className="flex items-center gap-1.5 sm:gap-2">
                     <span className={`
-                      h-8 w-8 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold
+                      h-8 w-8 rounded-full flex items-center justify-center text-xs sm:text-sm font-semibold
                       transition-all duration-300
-                      ${done ? 'bg-[#0C2340] text-white shadow-md shadow-violet-200' : active ? 'bg-violet-100 dark:bg-violet-900/50 text-[#F59E0B] ring-2 ring-[#0C2340]' : 'bg-gray-100 dark:bg-slate-700 text-gray-400 dark:text-gray-500'}
+                      ${done ? 'bg-brand-600 text-white' : active ? 'bg-hub-yellow text-brand-800' : 'bg-gray-100 dark:bg-slate-700 text-mute'}
                     `}>
                       {done ? <Check className="h-4 w-4" /> : i + 1}
                     </span>
-                    <span className={`hidden sm:inline text-sm font-medium transition-colors duration-300 ${active ? 'text-[#F59E0B]' : done ? 'text-[#0C2340]' : 'text-gray-400 dark:text-gray-500'}`}>
+                    <span className={`hidden sm:inline text-sm font-medium transition-colors duration-300 ${active || done ? 'text-ink' : 'text-mute'}`}>
                       {s.label}
                     </span>
                   </div>
@@ -566,13 +556,13 @@ export default function Bookings(): JSX.Element {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
           {/* ── Left: Step content ── */}
           <div className="lg:col-span-2">
-            <div className="bg-white/80 dark:bg-slate-800/80 backdrop-blur-xl rounded-3xl shadow-xl shadow-violet-100/30 dark:shadow-violet-900/20 border border-white/60 dark:border-slate-700/60 p-5 sm:p-8 transition-all duration-300">
+            <div>
 
               {/* ═══ STEP: BOOKING TYPE ═══ */}
               {step === 'bookingType' && (
                 <div>
-                  <h2 className="text-xl font-bold bg-gradient-to-r from-[#0C2340] to-fuchsia-600 dark:from-violet-300 dark:to-fuchsia-300 bg-clip-text text-transparent mb-1">What are you booking for?</h2>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">Choose the type of booking that fits your needs</p>
+                  <h2 className="text-xl font-semibold text-ink mb-1">What are you booking for?</h2>
+                  <p className="text-sm text-mute mb-6">Choose the type of booking that fits your needs</p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <button
@@ -580,18 +570,18 @@ export default function Bookings(): JSX.Element {
                       onClick={() => setBookingType('individual')}
                       className={`relative text-center rounded-2xl border-2 p-6 transition-all duration-300 ${
                         bookingType === 'individual'
-                          ? 'border-sky-500 bg-sky-50/60 dark:bg-sky-900/30 ring-4 ring-sky-500/20 scale-[1.02] shadow-lg'
-                          : 'border-gray-200/80 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-sky-300 dark:hover:border-sky-500 hover:shadow-md hover:scale-[1.01]'
+                          ? 'border-brand-500 bg-brand-50/60 dark:bg-brand-900/30 ring-4 ring-brand-500/20 scale-[1.02] shadow-lg'
+                          : 'border-gray-200/80 dark:border-line bg-white dark:bg-canvas hover:border-brand-300 dark:hover:border-brand-500 hover:shadow-md hover:scale-[1.01]'
                       }`}
                     >
-                      <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white mb-3 shadow-sm mx-auto">
+                      <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-brand-600 text-white mb-3 shadow-sm mx-auto">
                         <Laptop className="h-6 w-6" />
                       </div>
-                      <h3 className="font-bold text-gray-900 dark:text-white text-base mb-1">Just me</h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">A seat for solo work or study</p>
+                      <h3 className="font-semibold text-ink text-base mb-1">Just me</h3>
+                      <p className="text-xs text-mute">A seat for solo work or study</p>
                       {bookingType === 'individual' && (
                         <div className="absolute top-4 right-4">
-                          <CheckCircle className="h-5 w-5 text-sky-600" />
+                          <CheckCircle className="h-5 w-5 text-brand-600" />
                         </div>
                       )}
                     </button>
@@ -601,14 +591,14 @@ export default function Bookings(): JSX.Element {
                       className={`relative text-center rounded-2xl border-2 p-6 transition-all duration-300 ${
                         bookingType === 'group'
                           ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-900/30 ring-4 ring-emerald-500/20 scale-[1.02] shadow-lg'
-                          : 'border-gray-200/80 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-emerald-300 dark:hover:border-emerald-500 hover:shadow-md hover:scale-[1.01]'
+                          : 'border-gray-200/80 dark:border-line bg-white dark:bg-canvas hover:border-emerald-300 dark:hover:border-emerald-500 hover:shadow-md hover:scale-[1.01]'
                       }`}
                     >
-                      <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white mb-3 shadow-sm mx-auto">
+                      <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-emerald-600 text-white mb-3 shadow-sm mx-auto">
                         <Users className="h-6 w-6" />
                       </div>
-                      <h3 className="font-bold text-gray-900 dark:text-white text-base mb-1">Me + friends</h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">Seats together, everyone on their own thing</p>
+                      <h3 className="font-semibold text-ink text-base mb-1">Me + friends</h3>
+                      <p className="text-xs text-mute">Seats together, everyone on their own thing</p>
                       {bookingType === 'group' && (
                         <div className="absolute top-4 right-4">
                           <CheckCircle className="h-5 w-5 text-emerald-600" />
@@ -618,13 +608,13 @@ export default function Bookings(): JSX.Element {
                     <button
                       type="button"
                       onClick={() => navigate('/book')}
-                      className="relative text-center rounded-2xl border-2 p-6 transition-all duration-300 border-gray-200/80 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-orange-300 dark:hover:border-orange-500 hover:shadow-md hover:scale-[1.01]"
+                      className="relative text-center rounded-2xl border-2 p-6 transition-all duration-300 border-gray-200/80 dark:border-line bg-white dark:bg-canvas hover:border-orange-300 dark:hover:border-orange-500 hover:shadow-md hover:scale-[1.01]"
                     >
-                      <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white mb-3 shadow-sm mx-auto">
+                      <div className="inline-flex items-center justify-center h-12 w-12 rounded-xl bg-orange-500 text-white mb-3 shadow-sm mx-auto">
                         <PartyPopper className="h-6 w-6" />
                       </div>
-                      <h3 className="font-bold text-gray-900 dark:text-white text-base mb-1">A team or a gathering?</h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">Meetings, workshops, team days. They go on the calendar.</p>
+                      <h3 className="font-semibold text-ink text-base mb-1">A team or a gathering?</h3>
+                      <p className="text-xs text-mute">Meetings, workshops, team days. They go on the calendar.</p>
                     </button>
                   </div>
                 </div>
@@ -633,19 +623,19 @@ export default function Bookings(): JSX.Element {
               {/* ═══ STEP: PACKAGE ═══ */}
               {step === 'package' && (
                 <div>
-                  <h2 className="text-xl font-bold bg-gradient-to-r from-[#0C2340] to-fuchsia-600 bg-clip-text text-transparent mb-1">Choose Your Experience</h2>
+                  <h2 className="text-xl font-semibold text-ink mb-1">Choose Your Experience</h2>
                   <p className="text-sm text-gray-500 mb-6">{bookingType === 'group' ? 'Everyone gets the same package. Pick one and tell us how many of you are coming.' : 'Select the package that fits your vibe'}</p>
                   {bookingType === 'group' && (
-                    <div className="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/20 dark:to-teal-900/20 border border-emerald-200 dark:border-emerald-700/40 p-4">
+                    <div className="mb-6 flex flex-wrap items-center gap-4 rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-700/40 p-4">
                       <span className="text-3xl" aria-hidden="true">👯</span>
                       <div className="flex-1 min-w-[10rem]">
-                        <p className="font-bold text-gray-900 dark:text-white">How many of you?</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">Working together as one team? <button type="button" onClick={() => navigate('/book/gathering?kind=team')} className="font-bold text-emerald-700 dark:text-emerald-300 underline">Book a team session</button> instead.</p>
+                        <p className="font-semibold text-ink">How many of you?</p>
+                        <p className="text-xs text-mute">Working together as one team? <button type="button" onClick={() => navigate('/book/gathering?kind=team')} className="font-semibold text-emerald-700 dark:text-emerald-300 underline">Book a team session</button> instead.</p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button type="button" aria-label="Fewer people" onClick={() => setGroupSize((g) => Math.max(2, g - 1))} className="h-10 w-10 rounded-xl bg-white dark:bg-slate-800 border border-emerald-200 dark:border-slate-600 font-black text-lg">−</button>
-                        <span className="w-10 text-center text-2xl font-black tabular-nums text-gray-900 dark:text-white">{groupSize}</span>
-                        <button type="button" aria-label="More people" onClick={() => setGroupSize((g) => Math.min(30, g + 1))} className="h-10 w-10 rounded-xl bg-white dark:bg-slate-800 border border-emerald-200 dark:border-slate-600 font-black text-lg">+</button>
+                        <button type="button" aria-label="Fewer people" onClick={() => setGroupSize((g) => Math.max(2, g - 1))} className="h-10 w-10 rounded-xl bg-white dark:bg-tint border border-emerald-200 dark:border-line font-semibold text-lg">−</button>
+                        <span className="w-10 text-center text-2xl font-semibold tabular-nums text-ink">{groupSize}</span>
+                        <button type="button" aria-label="More people" onClick={() => setGroupSize((g) => Math.min(30, g + 1))} className="h-10 w-10 rounded-xl bg-white dark:bg-tint border border-emerald-200 dark:border-line font-semibold text-lg">+</button>
                       </div>
                     </div>
                   )}
@@ -653,8 +643,8 @@ export default function Bookings(): JSX.Element {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {packages.map(p => {
                       const Icon = PKG_ICON[p.slug] || Laptop;
-                      const grad = PKG_GRAD[p.slug] || 'from-gray-500 to-gray-600';
-                      const ring = PKG_RING[p.slug] || { border: 'border-[#0C2340]', ring: 'ring-[#0C2340]/20' };
+                      const grad = PKG_GRAD[p.slug] || 'from-gray-500 to-gray-500';
+                      const ring = PKG_RING[p.slug] || { border: 'border-brand-800', ring: 'ring-brand-800/20' };
                       const pattern = PKG_PATTERN[p.slug] || '';
                       const reason = disabledReason(p);
                       const disabled = !!reason;
@@ -673,7 +663,7 @@ export default function Bookings(): JSX.Element {
                               ? 'border-gray-100 bg-gray-50/50 opacity-50 cursor-not-allowed'
                               : selected
                               ? `${ring.border} bg-gray-50/80 dark:bg-slate-700/40 ring-4 ${ring.ring} scale-[1.02] shadow-lg`
-                              : 'border-gray-200/80 dark:border-slate-600 bg-white dark:bg-slate-900 hover:border-gray-300 dark:hover:border-slate-500 hover:shadow-md hover:scale-[1.01]'}
+                              : 'border-gray-200/80 dark:border-line bg-white dark:bg-canvas hover:border-gray-300 dark:hover:border-slate-500 hover:shadow-md hover:scale-[1.01]'}
                           `}
                         >
                           {/* Background pattern */}
@@ -686,7 +676,7 @@ export default function Bookings(): JSX.Element {
                           {/* Badges */}
                           <div className="absolute top-4 right-4 flex flex-wrap gap-1">
                             {p.is_bundle && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-purple-100 text-purple-700">
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-brand-100 text-brand-700">
                                 <Package className="h-3 w-3 mr-0.5" />Bundle
                               </span>
                             )}
@@ -702,17 +692,17 @@ export default function Bookings(): JSX.Element {
                             )}
                           </div>
 
-                          <h3 className="font-bold text-gray-900 text-base pr-16">{p.name}</h3>
+                          <h3 className="font-semibold text-gray-900 text-base pr-16">{p.name}</h3>
                           <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{p.description}</p>
 
                           {/* Pricing */}
                           <div className="mt-3 flex items-baseline gap-2 flex-wrap">
                             {p.hourly_rate != null && (
-                              <span className="text-lg font-extrabold text-gray-900">
+                              <span className="text-lg font-semibold text-gray-900">
                                 {isPricingDisabled() ? (
                                   <>
                                     <span className="line-through text-gray-400 text-sm">{formatPeso(p.hourly_rate)}</span>
-                                    <span className="text-emerald-600 font-bold ml-1">FREE</span>
+                                    <span className="text-emerald-600 font-semibold ml-1">FREE</span>
                                     <span className="text-xs font-normal text-gray-400">/hr</span>
                                   </>
                                 ) : (
@@ -726,11 +716,11 @@ export default function Bookings(): JSX.Element {
                               <span className="text-xs text-gray-400">or</span>
                             )}
                             {p.daily_rate != null && (
-                              <span className={p.hourly_rate ? 'text-sm text-gray-500' : 'text-lg font-extrabold text-gray-900'}>
+                              <span className={p.hourly_rate ? 'text-sm text-gray-500' : 'text-lg font-semibold text-gray-900'}>
                                 {isPricingDisabled() ? (
                                   <>
                                     <span className="line-through text-gray-400 text-sm">{formatPeso(p.daily_rate)}</span>
-                                    <span className="text-emerald-600 font-bold ml-1">FREE</span>
+                                    <span className="text-emerald-600 font-semibold ml-1">FREE</span>
                                     <span className="text-xs font-normal text-gray-400">/day</span>
                                   </>
                                 ) : (
@@ -767,7 +757,7 @@ export default function Bookings(): JSX.Element {
 
                           {selected && (
                             <div className="absolute bottom-4 right-4">
-                              <CheckCircle className="h-5 w-5 text-[#0C2340]" />
+                              <CheckCircle className="h-5 w-5 text-ink" />
                             </div>
                           )}
                         </button>
@@ -780,16 +770,16 @@ export default function Bookings(): JSX.Element {
               {/* ═══ STEP: DATETIME ═══ */}
               {step === 'datetime' && pkg && (
                 <div>
-                  <h2 className="text-xl font-bold bg-gradient-to-r from-[#0C2340] to-fuchsia-600 bg-clip-text text-transparent mb-1">Pick Your Date & Time</h2>
+                  <h2 className="text-xl font-semibold text-ink mb-1">Pick Your Date & Time</h2>
                   <p className="text-sm text-gray-500 mb-6">When would you like to work at the Hub?</p>
 
                   {/* Date */}
                   <div className="mb-6">
                     <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-2">
-                      <Calendar className="h-4 w-4 text-[#0C2340]" /> Date
+                      <Calendar className="h-4 w-4 text-ink" /> Date
                     </label>
-                    <div className="w-full sm:w-80 rounded-2xl border-2 border-gray-200/80 bg-white p-3 flex items-center gap-3 hover:border-violet-300 focus-within:border-[#0C2340] focus-within:ring-4 focus-within:ring-[#0C2340]/20 transition-all duration-300">
-                      <div className="inline-flex items-center justify-center h-11 w-11 rounded-xl bg-gradient-to-br from-[#0C2340] to-indigo-600 text-white shadow-sm flex-shrink-0">
+                    <div className="w-full sm:w-80 rounded-2xl border-2 border-gray-200/80 bg-white p-3 flex items-center gap-3 hover:border-brand-300 focus-within:border-brand-800 focus-within:ring-4 focus-within:ring-brand-800/20 transition-all duration-300">
+                      <div className="inline-flex items-center justify-center h-11 w-11 rounded-xl bg-brand-800 text-white shadow-sm flex-shrink-0">
                         <Calendar className="h-5 w-5" />
                       </div>
                       <div className="flex-1 min-w-0">
@@ -798,7 +788,7 @@ export default function Bookings(): JSX.Element {
                           value={form.date}
                           onChange={e => update({ date: e.target.value })}
                           min={format(new Date(), 'yyyy-MM-dd')}
-                          className="w-full bg-transparent text-lg font-bold text-gray-900 focus:outline-none"
+                          className="w-full bg-transparent text-lg font-semibold text-gray-900 focus:outline-none"
                         />
                         <p className="text-xs text-gray-500 truncate">
                           {form.date ? format(new Date(form.date + 'T00:00'), 'EEEE, MMM d, yyyy') : 'Select a date'}
@@ -822,12 +812,12 @@ export default function Bookings(): JSX.Element {
                             strokeLinecap="round"
                           />
                         </svg>
-                        <span className="absolute inset-0 flex items-center justify-center text-sm font-extrabold text-gray-900">
+                        <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold text-gray-900">
                           {availSeats}
                         </span>
                       </div>
                       <div>
-                        <p className="text-sm font-bold text-gray-900">
+                        <p className="text-sm font-semibold text-gray-900">
                           {availSeats <= 0 ? 'Fully Booked' : `${availSeats} Seat${availSeats > 1 ? 's' : ''} Available`}
                         </p>
                         <p className="text-xs text-gray-500">
@@ -844,7 +834,7 @@ export default function Bookings(): JSX.Element {
                     <div className="space-y-4">
                       <div>
                         <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-3">
-                          <Clock className="h-4 w-4 text-[#0C2340]" /> Time
+                          <Clock className="h-4 w-4 text-ink" /> Time
                         </label>
                         <div className="grid grid-cols-2 gap-3">
                           {TIME_PRESETS.map(p => {
@@ -883,7 +873,7 @@ export default function Bookings(): JSX.Element {
                         <button
                           type="button"
                           onClick={() => setShowCustomTime(v => !v)}
-                          className="flex items-center gap-1 text-xs font-semibold text-[#0C2340] hover:text-[#F59E0B] transition-colors flex-shrink-0"
+                          className="flex items-center gap-1 text-xs font-semibold text-ink hover:text-orange-500 transition-colors flex-shrink-0"
                         >
                           {showCustomTime ? 'Hide custom time' : 'Need a different time? Choose custom'}
                           {showCustomTime ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -895,7 +885,7 @@ export default function Bookings(): JSX.Element {
                         <div className="space-y-5 pt-2">
                           <div>
                             <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-3">
-                              <Clock className="h-4 w-4 text-[#0C2340]" /> Start Time
+                              <Clock className="h-4 w-4 text-ink" /> Start Time
                             </label>
                             <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 gap-2">
                               {HOURS.slice(0, -1).map(h => {
@@ -915,8 +905,8 @@ export default function Bookings(): JSX.Element {
                                     className={`
                                       px-2 py-3 rounded-xl text-sm font-semibold transition-all duration-300
                                       ${active
-                                        ? 'bg-[#0C2340] text-white shadow-lg shadow-violet-300/50 scale-105'
-                                        : 'bg-gray-50 text-gray-700 hover:bg-violet-50 hover:text-[#F59E0B] hover:scale-[1.03]'}
+                                        ? 'bg-brand-800 text-white shadow-lg shadow-black/5 scale-105'
+                                        : 'bg-gray-50 text-gray-700 hover:bg-brand-50 hover:text-orange-500 hover:scale-[1.03]'}
                                     `}
                                   >
                                     {h.label}
@@ -929,7 +919,7 @@ export default function Bookings(): JSX.Element {
                           {/* Time slot grid — end */}
                           <div>
                             <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-3">
-                              <Clock className="h-4 w-4 text-[#0C2340]" /> End Time
+                              <Clock className="h-4 w-4 text-ink" /> End Time
                             </label>
                             <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 gap-2">
                               {HOURS.slice(1).map(h => {
@@ -946,8 +936,8 @@ export default function Bookings(): JSX.Element {
                                       ${slotDisabled
                                         ? 'bg-gray-100/60 text-gray-300 cursor-not-allowed line-through'
                                         : active
-                                        ? 'bg-[#0C2340] text-white shadow-lg shadow-violet-300/50 scale-105'
-                                        : 'bg-gray-50 text-gray-700 hover:bg-violet-50 hover:text-[#F59E0B] hover:scale-[1.03]'}
+                                        ? 'bg-brand-800 text-white shadow-lg shadow-black/5 scale-105'
+                                        : 'bg-gray-50 text-gray-700 hover:bg-brand-50 hover:text-orange-500 hover:scale-[1.03]'}
                                     `}
                                   >
                                     {h.label}
@@ -962,7 +952,7 @@ export default function Bookings(): JSX.Element {
                   )}
 
                   {isDaily && (
-                    <div className="rounded-2xl bg-violet-50/80 border border-violet-100 p-4 flex items-center gap-3 text-sm text-[#F59E0B]">
+                    <div className="rounded-2xl bg-brand-50/80 border border-brand-100 p-4 flex items-center gap-3 text-sm text-orange-500">
                       <Info className="h-5 w-5 flex-shrink-0" />
                       Full-day pass — come and go anytime (24/7 access).
                     </div>
@@ -970,11 +960,11 @@ export default function Bookings(): JSX.Element {
 
                   {/* Bundle pro-tip */}
                   {isBundle && (
-                    <div className="mt-6 rounded-2xl bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-100 p-4 flex items-start gap-3">
-                      <Monitor className="h-5 w-5 text-indigo-500 flex-shrink-0 mt-0.5" />
+                    <div className="mt-6 rounded-2xl bg-brand-50 border border-brand-100 p-4 flex items-start gap-3">
+                      <Monitor className="h-5 w-5 text-brand-500 flex-shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-sm font-semibold text-indigo-800">Pro Tip: Bring an External Drive</p>
-                        <p className="text-xs text-[#0C2340] mt-0.5">
+                        <p className="text-sm font-semibold text-brand-800">Pro Tip: Bring an External Drive</p>
+                        <p className="text-xs text-ink mt-0.5">
                           Our High-Performance PCs reset after each session. Save your work to an external hard drive or cloud storage.
                         </p>
                       </div>
@@ -986,13 +976,13 @@ export default function Bookings(): JSX.Element {
               {/* ═══ STEP: DETAILS ═══ */}
               {step === 'details' && (
                 <div>
-                  <h2 className="text-xl font-bold bg-gradient-to-r from-[#0C2340] to-fuchsia-600 bg-clip-text text-transparent mb-1">Your Details</h2>
+                  <h2 className="text-xl font-semibold text-ink mb-1">Your Details</h2>
                   <p className="text-sm text-gray-500 mb-6">So we know who to expect at the hub</p>
 
                   <div className="space-y-5">
                     <div>
                       <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-1.5">
-                        <User className="h-4 w-4 text-[#0C2340]" /> Full Name *
+                        <User className="h-4 w-4 text-ink" /> Full Name *
                       </label>
                       <input
                         type="text"
@@ -1000,12 +990,12 @@ export default function Bookings(): JSX.Element {
                         value={form.name}
                         onChange={e => update({ name: e.target.value })}
                         placeholder="Juan Dela Cruz"
-                        className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-[#0C2340] focus:border-[#0C2340] transition-all duration-300 placeholder:text-gray-300"
+                        className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-brand-800 focus:border-brand-800 transition-all duration-300 placeholder:text-gray-300"
                       />
                     </div>
                     <div>
                       <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-1.5">
-                        <Mail className="h-4 w-4 text-[#0C2340]" /> Email Address *
+                        <Mail className="h-4 w-4 text-ink" /> Email Address *
                       </label>
                       <input
                         type="email"
@@ -1013,19 +1003,19 @@ export default function Bookings(): JSX.Element {
                         value={form.email}
                         onChange={e => update({ email: e.target.value })}
                         placeholder="juan@example.com"
-                        className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-[#0C2340] focus:border-[#0C2340] transition-all duration-300 placeholder:text-gray-300"
+                        className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-brand-800 focus:border-brand-800 transition-all duration-300 placeholder:text-gray-300"
                       />
                     </div>
                     <div>
                       <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-1.5">
-                        <Phone className="h-4 w-4 text-[#0C2340]" /> Phone (optional)
+                        <Phone className="h-4 w-4 text-ink" /> Phone (optional)
                       </label>
                       <input
                         type="tel"
                         value={form.phone}
                         onChange={e => update({ phone: e.target.value })}
                         placeholder="+63 917 123 4567"
-                        className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-[#0C2340] focus:border-[#0C2340] transition-all duration-300 placeholder:text-gray-300"
+                        className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-brand-800 focus:border-brand-800 transition-all duration-300 placeholder:text-gray-300"
                       />
                     </div>
                     <div>
@@ -1065,7 +1055,7 @@ export default function Bookings(): JSX.Element {
                               value={form.organization}
                               onChange={e => update({ organization: e.target.value })}
                               placeholder="Company or school name"
-                              className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-[#0C2340] focus:border-[#0C2340] transition-all duration-300 placeholder:text-gray-300"
+                              className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-brand-800 focus:border-brand-800 transition-all duration-300 placeholder:text-gray-300"
                             />
                           </div>
 
@@ -1078,7 +1068,7 @@ export default function Bookings(): JSX.Element {
                               value={form.designation}
                               onChange={e => update({ designation: e.target.value })}
                               placeholder="e.g. Executive Director, Program Officer"
-                              className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-[#0C2340] focus:border-[#0C2340] transition-all duration-300 placeholder:text-gray-300"
+                              className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-brand-800 focus:border-brand-800 transition-all duration-300 placeholder:text-gray-300"
                             />
                           </div>
 
@@ -1091,7 +1081,7 @@ export default function Bookings(): JSX.Element {
                               value={form.facebook_link}
                               onChange={e => update({ facebook_link: e.target.value })}
                               placeholder="https://facebook.com/your.profile"
-                              className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-[#0C2340] focus:border-[#0C2340] transition-all duration-300 placeholder:text-gray-300"
+                              className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-brand-800 focus:border-brand-800 transition-all duration-300 placeholder:text-gray-300"
                             />
                           </div>
                         </div>
@@ -1104,13 +1094,13 @@ export default function Bookings(): JSX.Element {
               {/* ═══ STEP: EQUIPMENT ═══ */}
               {step === 'equipment' && !isBundle && (
                 <div>
-                  <h2 className="text-xl font-bold bg-gradient-to-r from-[#0C2340] to-fuchsia-600 bg-clip-text text-transparent mb-1">Add Equipment</h2>
+                  <h2 className="text-xl font-semibold text-ink mb-1">Add Equipment</h2>
                   <p className="text-sm text-gray-500 mb-6">Optional: Add equipment to your booking</p>
 
                   <div className="space-y-6">
                     <div>
                       <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-3">
-                        <Package className="h-4 w-4 text-[#0C2340]" /> Available Equipment
+                        <Package className="h-4 w-4 text-ink" /> Available Equipment
                       </label>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {assets
@@ -1152,7 +1142,7 @@ export default function Bookings(): JSX.Element {
                             const colorIndex = assets.findIndex(a => a.asset.id === asset.id);
                             const gradient = CHIP_GRADIENTS[colorIndex >= 0 ? colorIndex % CHIP_GRADIENTS.length : 0];
                             return (
-                            <div key={asset.id} className="flex items-center justify-between p-3 rounded-2xl border-2 border-violet-200 bg-violet-50/60">
+                            <div key={asset.id} className="flex items-center justify-between p-3 rounded-2xl border-2 border-brand-200 bg-brand-50/60">
                               <div className="flex items-center gap-3">
                                 <div className={`inline-flex items-center justify-center h-9 w-9 rounded-xl bg-gradient-to-br ${gradient} text-white shadow-sm flex-shrink-0`}>
                                   <Package className="h-4 w-4" />
@@ -1197,7 +1187,7 @@ export default function Bookings(): JSX.Element {
                             Equipment Total: {!GADGETS_PRICING_ENABLED ? (
                               <>
                                 <span className="line-through text-gray-400">{formatPesoGadgets(equipmentTotal)}</span>
-                                <span className="text-emerald-600 font-bold ml-1">FREE</span>
+                                <span className="text-emerald-600 font-semibold ml-1">FREE</span>
                               </>
                             ) : (
                               formatPesoGadgets(equipmentTotal)
@@ -1213,13 +1203,13 @@ export default function Bookings(): JSX.Element {
               {/* ═══ STEP: AGREEMENT ═══ */}
               {step === 'agreement' && (
                 <div>
-                  <h2 className="text-xl font-bold bg-gradient-to-r from-[#0C2340] to-fuchsia-600 bg-clip-text text-transparent mb-1">Booking Agreement</h2>
+                  <h2 className="text-xl font-semibold text-ink mb-1">Booking Agreement</h2>
                   <p className="text-sm text-gray-500 mb-6">Please read and confirm the following to proceed</p>
 
-                  <div className="bg-violet-50/60 border-2 border-violet-200/60 rounded-2xl p-6 mb-6">
+                  <div className="bg-brand-50/60 border-2 border-brand-200/60 rounded-2xl p-6 mb-6">
                     <div className="flex items-center gap-2 mb-4">
-                      <CheckCircle className="h-5 w-5 text-[#0C2340] flex-shrink-0" />
-                      <span className="text-sm font-bold text-gray-900">Booking Acknowledgment & Agreement</span>
+                      <CheckCircle className="h-5 w-5 text-ink flex-shrink-0" />
+                      <span className="text-sm font-semibold text-gray-900">Booking Acknowledgment & Agreement</span>
                     </div>
                     
                     <div className="space-y-3">
@@ -1237,7 +1227,7 @@ export default function Bookings(): JSX.Element {
                           className={`w-full flex items-start gap-3 p-3 rounded-xl transition-all duration-200 text-left ${
                             agreementChecks[key as keyof typeof agreementChecks]
                               ? 'bg-emerald-50 border-2 border-emerald-400/60'
-                              : 'bg-white border-2 border-gray-200 hover:border-violet-300'
+                              : 'bg-white border-2 border-gray-200 hover:border-brand-300'
                           }`}
                         >
                           <div className={`h-5 w-5 rounded flex items-center justify-center flex-shrink-0 mt-0.5 transition-all ${
@@ -1255,14 +1245,14 @@ export default function Bookings(): JSX.Element {
 
                   <div>
                     <label className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-1.5">
-                      <FileText className="h-4 w-4 text-[#0C2340]" /> Additional Notes (Optional)
+                      <FileText className="h-4 w-4 text-ink" /> Additional Notes (Optional)
                     </label>
                     <textarea
                       value={agreementNotes}
                       onChange={e => setAgreementNotes(e.target.value)}
                       placeholder="Any special requests or notes..."
                       rows={3}
-                      className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-[#0C2340] focus:border-[#0C2340] transition-all duration-300 placeholder:text-gray-300 resize-none"
+                      className="w-full rounded-xl border-gray-200 bg-gray-50/80 px-4 py-3 text-sm focus:ring-2 focus:ring-brand-800 focus:border-brand-800 transition-all duration-300 placeholder:text-gray-300 resize-none"
                     />
                   </div>
                 </div>
@@ -1271,52 +1261,52 @@ export default function Bookings(): JSX.Element {
               {/* ═══ STEP: CONFIRM ═══ */}
               {step === 'confirm' && pkg && estimate && (
                 <div>
-                  <h2 className="text-xl font-bold bg-gradient-to-r from-[#0C2340] to-fuchsia-600 bg-clip-text text-transparent mb-1">Review & Confirm</h2>
+                  <h2 className="text-xl font-semibold text-ink mb-1">Review & Confirm</h2>
                   <p className="text-sm text-gray-500 mb-6">Make sure everything looks good</p>
 
                   <div className="space-y-4">
                     {/* Package summary (or gathering type for group bookings) */}
                     {bookingType === 'group' ? (
-                      <div className="rounded-2xl bg-gradient-to-r from-indigo-50 to-blue-50 border-l-4 border-indigo-400 p-4 flex items-center gap-4">
-                        <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-[#0C2340] to-indigo-600 text-white flex items-center justify-center shadow-sm">
+                      <div className="rounded-2xl bg-brand-50 border-l-4 border-brand-400 p-4 flex items-center gap-4">
+                        <div className="h-11 w-11 rounded-xl bg-brand-800 text-white flex items-center justify-center shadow-sm">
                           <Users className="h-5 w-5" />
                         </div>
                         <div>
-                          <p className="font-bold text-gray-900">{`${pkg?.name ?? 'Coworking'} · ${groupSize} seats`}</p>
+                          <p className="font-semibold text-gray-900">{`${pkg?.name ?? 'Coworking'} · ${groupSize} seats`}</p>
                           <p className="text-xs text-gray-500">{groupSize} {groupSize === 1 ? 'person' : 'people'}{form.organization ? ` · ${form.organization}` : ''}</p>
                         </div>
                       </div>
                     ) : (
-                      <div className="rounded-2xl bg-gradient-to-r from-indigo-50 to-blue-50 border-l-4 border-indigo-400 p-4 flex items-center gap-4">
-                        <div className={`h-11 w-11 rounded-xl bg-gradient-to-br ${PKG_GRAD[pkg.slug] || 'from-gray-500 to-gray-600'} text-white flex items-center justify-center shadow-sm`}>
+                      <div className="rounded-2xl bg-brand-50 border-l-4 border-brand-400 p-4 flex items-center gap-4">
+                        <div className={`h-11 w-11 rounded-xl bg-gradient-to-br ${PKG_GRAD[pkg.slug] || 'from-gray-500 to-gray-500'} text-white flex items-center justify-center shadow-sm`}>
                           {(() => { const I = PKG_ICON[pkg.slug] || Laptop; return <I className="h-5 w-5" />; })()}
                         </div>
                         <div>
-                          <p className="font-bold text-gray-900">{pkg.name}</p>
+                          <p className="font-semibold text-gray-900">{pkg.name}</p>
                           <p className="text-xs text-gray-500">{pkg.seats_consumed} seat{pkg.seats_consumed > 1 ? 's' : ''}</p>
                         </div>
                       </div>
                     )}
 
                     {/* Date & Time */}
-                    <div className="rounded-2xl bg-gradient-to-r from-sky-50 to-blue-50 border-l-4 border-sky-400 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                    <div className="rounded-2xl bg-brand-50 border-l-4 border-brand-400 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
                       <div className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-sky-600" />
+                        <Calendar className="h-4 w-4 text-brand-600" />
                         <span className="font-medium text-gray-900">{format(new Date(form.date + 'T00:00'), 'EEE, MMM d, yyyy')}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Clock className="h-4 w-4 text-sky-600" />
+                        <Clock className="h-4 w-4 text-brand-600" />
                         <span className="font-medium text-gray-900">
                           {isDaily ? 'Full day' : `${HOURS.find(h => h.value === form.start)?.label} – ${HOURS.find(h => h.value === form.end)?.label}`}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Zap className="h-4 w-4 text-sky-600" />
-                        <span className="font-extrabold text-gray-900">
+                        <Zap className="h-4 w-4 text-brand-600" />
+                        <span className="font-semibold text-gray-900">
                           {isPricingDisabled() ? (
                             <>
                               <span className="line-through text-gray-400 text-sm">{formatPeso(estimate.totalPrice)}</span>
-                              <span className="text-emerald-600 font-bold ml-1">FREE</span>
+                              <span className="text-emerald-600 font-semibold ml-1">FREE</span>
                             </>
                           ) : (
                             formatPeso(estimate.totalPrice)
@@ -1326,19 +1316,19 @@ export default function Bookings(): JSX.Element {
                     </div>
 
                     {/* Personal details */}
-                    <div className="rounded-2xl bg-gradient-to-r from-violet-50 to-fuchsia-50 border-l-4 border-violet-400 p-4 space-y-1.5 text-sm">
-                      <div className="flex items-center gap-2"><User className="h-4 w-4 text-violet-600" /><span className="text-gray-900">{form.name}</span></div>
-                      <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-violet-600" /><span className="text-gray-900">{form.email}</span></div>
-                      {form.phone && <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-violet-600" /><span className="text-gray-900">{form.phone}</span></div>}
+                    <div className="rounded-2xl bg-brand-50 border-l-4 border-brand-400 p-4 space-y-1.5 text-sm">
+                      <div className="flex items-center gap-2"><User className="h-4 w-4 text-brand-600" /><span className="text-gray-900">{form.name}</span></div>
+                      <div className="flex items-center gap-2"><Mail className="h-4 w-4 text-brand-600" /><span className="text-gray-900">{form.email}</span></div>
+                      {form.phone && <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-brand-600" /><span className="text-gray-900">{form.phone}</span></div>}
                       {bookingType === 'group' && form.organization && (
-                        <div className="flex items-center gap-2"><Building2 className="h-4 w-4 text-violet-600" /><span className="text-gray-900">{form.organization}</span></div>
+                        <div className="flex items-center gap-2"><Building2 className="h-4 w-4 text-brand-600" /><span className="text-gray-900">{form.organization}</span></div>
                       )}
                       {bookingType === 'group' && form.facebook_link && (
-                        <div className="flex items-center gap-2"><Info className="h-4 w-4 text-violet-600 flex-shrink-0" /><a href={form.facebook_link} target="_blank" rel="noreferrer" className="text-primary-600 hover:underline truncate">{form.facebook_link}</a></div>
+                        <div className="flex items-center gap-2"><Info className="h-4 w-4 text-brand-600 flex-shrink-0" /><a href={form.facebook_link} target="_blank" rel="noreferrer" className="text-primary-600 hover:underline truncate">{form.facebook_link}</a></div>
                       )}
                       {form.purposes && form.purposes.length > 0 && (
                         <div className="flex items-center gap-2">
-                          <FileText className="h-4 w-4 text-violet-600" />
+                          <FileText className="h-4 w-4 text-brand-600" />
                           <span className="text-gray-500 italic">
                             {form.purposes.slice(0, 2).join(', ')}
                             {form.purposes.length > 2 && ` +${form.purposes.length - 2} more`}
@@ -1349,7 +1339,7 @@ export default function Bookings(): JSX.Element {
 
                     {/* Equipment summary */}
                     {selectedEquipment.length > 0 && (
-                      <div className="rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border-l-4 border-emerald-400 p-4">
+                      <div className="rounded-2xl bg-emerald-50 border-l-4 border-emerald-400 p-4">
                         <div className="flex items-center gap-2 mb-3">
                           <Package className="h-4 w-4 text-emerald-600" />
                           <p className="font-semibold text-gray-900 text-sm">Equipment Reserved</p>
@@ -1367,7 +1357,7 @@ export default function Bookings(): JSX.Element {
                               {!GADGETS_PRICING_ENABLED ? (
                                 <>
                                   <span className="line-through text-gray-400">{formatPesoGadgets(equipmentTotal)}</span>
-                                  <span className="text-emerald-600 font-bold ml-1">FREE</span>
+                                  <span className="text-emerald-600 font-semibold ml-1">FREE</span>
                                 </>
                               ) : (
                                 formatPesoGadgets(equipmentTotal)
@@ -1379,7 +1369,7 @@ export default function Bookings(): JSX.Element {
                     )}
 
                     {/* Disclaimer */}
-                    <div className="rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border-l-4 border-amber-400 p-4 flex items-start gap-3 text-xs text-amber-800">
+                    <div className="rounded-2xl bg-amber-50 border-l-4 border-amber-400 p-4 flex items-start gap-3 text-xs text-amber-800">
                       <Shield className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
                       <p>
                         Your booking will be <span className="font-semibold">pending approval</span> by a hub admin.
@@ -1407,7 +1397,7 @@ export default function Bookings(): JSX.Element {
                     type="button"
                     onClick={handleSubmit}
                     disabled={submitting}
-                    className="flex items-center gap-2 px-8 py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 shadow-lg shadow-emerald-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300"
+                    className="flex items-center gap-2 px-8 py-3 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-lg shadow-black/5 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300"
                   >
                     {submitting ? (
                       <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -1421,7 +1411,7 @@ export default function Bookings(): JSX.Element {
                     type="button"
                     onClick={next}
                     disabled={!canProceed()}
-                    className="flex items-center gap-2 px-8 py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-[#0C2340] to-fuchsia-600 hover:from-indigo-700 hover:to-fuchsia-700 shadow-lg shadow-violet-200 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-300"
+                    className="flex items-center gap-2 px-8 py-3 rounded-xl text-sm font-semibold text-white bg-brand-800 hover:bg-brand-700 shadow-lg shadow-black/5 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-300"
                   >
                     Continue <ArrowRight className="h-4 w-4" />
                   </button>
@@ -1433,10 +1423,10 @@ export default function Bookings(): JSX.Element {
 
           {/* ── Right sidebar: Floating price card ── */}
           <div className="lg:col-span-1">
-            <div className="sticky top-8 space-y-4">
+            <div className="sticky top-28 space-y-4">
               {/* Price card */}
-              <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl shadow-violet-100/30 border-2 border-violet-100 p-6 transition-all duration-300">
-                <h3 className="flex items-center gap-1.5 text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">
+              <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl shadow-black/5 border-2 border-brand-100 p-6 transition-all duration-300">
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4">
                   <Zap className="h-3.5 w-3.5 text-amber-500" /> Booking Summary
                 </h3>
 
@@ -1445,21 +1435,21 @@ export default function Bookings(): JSX.Element {
                     {/* Package icon + name (or gathering type for group bookings) */}
                     {bookingType === 'group' ? (
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#0C2340] to-indigo-600 text-white flex items-center justify-center shadow-sm">
+                        <div className="h-10 w-10 rounded-xl bg-brand-800 text-white flex items-center justify-center shadow-sm">
                           <Users className="h-5 w-5" />
                         </div>
                         <div>
-                          <p className="font-bold text-sm text-gray-900">{`${pkg?.name ?? 'Coworking'} · ${groupSize} seats`}</p>
+                          <p className="font-semibold text-sm text-gray-900">{`${pkg?.name ?? 'Coworking'} · ${groupSize} seats`}</p>
                           <p className="text-[11px] text-gray-400">{groupSize} {groupSize === 1 ? 'person' : 'people'}</p>
                         </div>
                       </div>
                     ) : (
                       <div className="flex items-center gap-3">
-                        <div className={`h-10 w-10 rounded-xl bg-gradient-to-br ${PKG_GRAD[pkg.slug] || 'from-gray-500 to-gray-600'} text-white flex items-center justify-center shadow-sm`}>
+                        <div className={`h-10 w-10 rounded-xl bg-gradient-to-br ${PKG_GRAD[pkg.slug] || 'from-gray-500 to-gray-500'} text-white flex items-center justify-center shadow-sm`}>
                           {(() => { const I = PKG_ICON[pkg.slug] || Laptop; return <I className="h-5 w-5" />; })()}
                         </div>
                         <div>
-                          <p className="font-bold text-sm text-gray-900">{pkg.name}</p>
+                          <p className="font-semibold text-sm text-gray-900">{pkg.name}</p>
                           <p className="text-[11px] text-gray-400">{pkg.seats_consumed} seat{pkg.seats_consumed > 1 ? 's' : ''}</p>
                         </div>
                       </div>
@@ -1473,7 +1463,7 @@ export default function Bookings(): JSX.Element {
                           {isPricingDisabled() ? (
                             <>
                               <span className="line-through text-gray-400 text-xs">{formatPeso(estimate?.totalPrice ?? 0)}</span>
-                              <span className="text-emerald-600 font-bold ml-1">FREE</span>
+                              <span className="text-emerald-600 font-semibold ml-1">FREE</span>
                             </>
                           ) : (
                             formatPeso(estimate?.totalPrice ?? 0)
@@ -1487,7 +1477,7 @@ export default function Bookings(): JSX.Element {
                             {!GADGETS_PRICING_ENABLED ? (
                               <>
                                 <span className="line-through text-gray-400 text-xs">{formatPesoGadgets(equipmentTotal)}</span>
-                                <span className="text-emerald-600 font-bold ml-1">FREE</span>
+                                <span className="text-emerald-600 font-semibold ml-1">FREE</span>
                               </>
                             ) : (
                               formatPesoGadgets(equipmentTotal)
@@ -1496,12 +1486,12 @@ export default function Bookings(): JSX.Element {
                         </div>
                       )}
                       <div className="border-t border-gray-100 pt-3 flex justify-between">
-                        <span className="font-bold text-gray-900">Total</span>
-                        <span className="font-extrabold bg-gradient-to-r from-[#0C2340] to-fuchsia-600 bg-clip-text text-transparent text-lg">
+                        <span className="font-semibold text-gray-900">Total</span>
+                        <span className="font-semibold text-ink text-lg">
                           {isPricingDisabled() && !GADGETS_PRICING_ENABLED ? (
                             <>
                               <span className="line-through text-gray-400 text-sm">{formatPeso((estimate?.totalPrice ?? 0) + equipmentTotal)}</span>
-                              <span className="text-emerald-600 font-bold ml-1">FREE</span>
+                              <span className="text-emerald-600 font-semibold ml-1">FREE</span>
                             </>
                           ) : (
                             formatPeso((estimate?.totalPrice ?? 0) + equipmentTotal)
@@ -1557,7 +1547,7 @@ export default function Bookings(): JSX.Element {
                     <div className="border-t border-gray-200 pt-3">
                       <div className="flex justify-between items-baseline">
                         <span className="text-sm font-semibold text-gray-500">Total</span>
-                        <span className="text-2xl font-extrabold text-gray-900">
+                        <span className="text-2xl font-semibold text-gray-900">
                           {estimate ? formatPeso(estimate.totalPrice) : '\u2014'}
                         </span>
                       </div>
@@ -1577,7 +1567,7 @@ export default function Bookings(): JSX.Element {
                 <div className={`rounded-2xl p-4 text-center transition-all duration-300 ${
                   availSeats <= 0 ? 'bg-red-50/80' : availSeats <= 5 ? 'bg-amber-50/80' : 'bg-emerald-50/80'
                 }`}>
-                  <p className={`text-3xl font-extrabold ${
+                  <p className={`text-3xl font-semibold ${
                     availSeats <= 0 ? 'text-red-600' : availSeats <= 5 ? 'text-amber-600' : 'text-emerald-600'
                   }`}>{availSeats}</p>
                   <p className="text-xs text-gray-500 mt-0.5">seats available</p>

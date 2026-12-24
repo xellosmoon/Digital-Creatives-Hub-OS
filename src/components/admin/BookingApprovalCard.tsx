@@ -224,23 +224,23 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
   const statusColor = (s: string): string => {
     switch (s) {
       case 'pending': return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300';
-      case 'under_review': return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300';
+      case 'under_review': return 'bg-brand-100 text-brand-800 dark:bg-brand-900/30 dark:text-brand-300';
       case 'approved': case 'active': return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300';
       case 'rejected': case 'cancelled': return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300';
-      case 'completed': return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300';
-      case 'promoted': return 'bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-300';
+      case 'completed': return 'bg-brand-100 text-brand-800 dark:bg-brand-900/30 dark:text-brand-300';
+      case 'promoted': return 'bg-brand-100 text-brand-800 dark:bg-brand-900/30 dark:text-brand-300';
       default: return 'bg-gray-100 text-gray-800 dark:bg-slate-700 dark:text-gray-300';
     }
   };
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-lg shadow-sm border border-gray-200 dark:border-slate-700 p-6">
+    <div className="bg-white dark:bg-tint rounded-lg shadow-sm border border-line p-6">
       <div className="flex items-start justify-between">
         <div className="flex-1">
           {/* Reference + Status */}
           <div className="flex items-center mb-2 flex-wrap gap-2">
-            <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Ref:</span>
-            <span className="text-sm font-mono text-gray-900 dark:text-white">{booking.booking_reference}</span>
+            <span className="text-sm font-medium text-mute">Ref:</span>
+            <span className="text-sm font-mono text-ink">{booking.booking_reference}</span>
             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColor(booking.status)}`}>
               {statusLabel(booking.status)}
             </span>
@@ -250,7 +250,7 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
               </span>
             )}
             {booking.booking_type === 'group' && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-violet-50 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300">
                 <Users className="h-3 w-3 mr-1" />
                 Group Booking{booking.gathering_type ? ` · ${booking.gathering_type}` : ''}
               </span>
@@ -264,25 +264,25 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
           </div>
 
           {/* Package Name */}
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
-            <Package className="h-5 w-5 text-violet-500" />
+          <h3 className="text-lg font-semibold text-ink mb-2 flex items-center gap-2">
+            <Package className="h-5 w-5 text-brand-500" />
             {booking.package?.name || 'Unknown Package'}
             {booking.package?.is_bundle && (
-              <span className="text-xs bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded-full font-medium">Bundle</span>
+              <span className="text-xs bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 px-2 py-0.5 rounded-full font-medium">Bundle</span>
             )}
           </h3>
 
           {/* Group booking details */}
           {booking.booking_type === 'group' && (booking.organization || booking.group_size) && (
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
-              {booking.organization && <span className="font-medium text-gray-900 dark:text-white">{booking.organization}</span>}
+            <p className="text-sm text-mute mb-3">
+              {booking.organization && <span className="font-medium text-ink">{booking.organization}</span>}
               {booking.organization && booking.group_size && ' · '}
               {booking.group_size && `${booking.group_size} people`}
             </p>
           )}
 
           {/* Date & Time */}
-          <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
+          <div className="flex items-center text-sm text-mute mb-3">
             <Calendar className="h-4 w-4 mr-1" />
             <span>
               {formatDate(booking.booking_date + 'T00:00', 'EEE, MMM d, yyyy')} &bull;{' '}
@@ -292,20 +292,20 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
           </div>
 
           {/* Seats */}
-          <div className="flex items-center text-sm text-gray-600 dark:text-gray-400 mb-3">
+          <div className="flex items-center text-sm text-mute mb-3">
             <Users className="h-4 w-4 mr-1" />
             <span>{booking.seats_used} seat{booking.seats_used > 1 ? 's' : ''}</span>
           </div>
 
           {/* Guest Info */}
           <div className="space-y-1.5 mb-4">
-            <div className="flex items-center text-sm text-gray-900 dark:text-white">
-              <User className="h-4 w-4 text-gray-400 dark:text-gray-500 mr-2" />
+            <div className="flex items-center text-sm text-ink">
+              <User className="h-4 w-4 text-mute mr-2" />
               <span className="font-medium">{booking.guest_name || 'No name'}</span>
             </div>
             {booking.guest_email && (
               <div className="flex items-center text-sm">
-                <Mail className="h-4 w-4 text-gray-400 dark:text-gray-500 mr-2" />
+                <Mail className="h-4 w-4 text-mute mr-2" />
                 <a href={`mailto:${booking.guest_email}`} className="text-primary-600 dark:text-primary-400 hover:underline">
                   {booking.guest_email}
                 </a>
@@ -313,7 +313,7 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
             )}
             {booking.guest_phone && (
               <div className="flex items-center text-sm">
-                <Phone className="h-4 w-4 text-gray-400 dark:text-gray-500 mr-2" />
+                <Phone className="h-4 w-4 text-mute mr-2" />
                 <a href={`tel:${booking.guest_phone}`} className="text-primary-600 dark:text-primary-400 hover:underline">
                   {booking.guest_phone}
                 </a>
@@ -324,8 +324,8 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
           {/* Purpose */}
           {booking.purpose && (
             <div className="mb-4">
-              <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-0.5">Purpose:</p>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-sm font-medium text-mute mb-0.5">Purpose:</p>
+              <p className="text-sm text-mute">
                 {Array.isArray(booking.purpose) ? (
                   <>
                     {booking.purpose.slice(0, 2).join(', ')}
@@ -341,17 +341,17 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
           {/* Equipment Requested */}
           {equipmentSummary.length > 0 && (
             <div className="mb-4">
-              <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-0.5">Equipment Requested:</p>
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-sm font-medium text-mute mb-0.5">Equipment Requested:</p>
+              <p className="text-sm text-mute">
                 {equipmentSummary.map((e) => `${e.name}${e.quantity > 1 ? ` ×${e.quantity}` : ''}`).join(', ')}
               </p>
             </div>
           )}
 
           {/* Total Price */}
-          <div className="flex items-center justify-between py-3 border-t border-gray-200 dark:border-slate-700">
-            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Total Price:</span>
-            <span className="text-lg font-semibold text-gray-900 dark:text-white">₱{booking.total_price?.toLocaleString() ?? '0'}</span>
+          <div className="flex items-center justify-between py-3 border-t border-line">
+            <span className="text-sm font-medium text-mute">Total Price:</span>
+            <span className="text-lg font-semibold text-ink">₱{booking.total_price?.toLocaleString() ?? '0'}</span>
           </div>
         </div>
       </div>
@@ -363,7 +363,7 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
             <button
               onClick={handleStartReview}
               disabled={loading}
-              className="w-full inline-flex items-center justify-center px-4 py-2 border border-indigo-300 dark:border-indigo-700 text-sm font-medium rounded-md text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/20 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 disabled:opacity-50 transition-colors"
+              className="w-full inline-flex items-center justify-center px-4 py-2 border border-brand-300 dark:border-brand-700 text-sm font-medium rounded-md text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-900/20 hover:bg-brand-100 dark:hover:bg-brand-900/40 disabled:opacity-50 transition-colors"
             >
               <Eye className="h-4 w-4 mr-2" />
               Start Review
@@ -393,7 +393,7 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
             className={`w-full inline-flex items-center justify-center px-4 py-2 border text-sm font-medium rounded-md transition-colors ${
               booking.admin_contacted
                 ? 'border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/50'
-                : 'border-gray-300 dark:border-slate-600 text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-slate-700 hover:bg-gray-100 dark:hover:bg-slate-600'
+                : 'border-line text-mute bg-gray-50 dark:bg-slate-700 hover:bg-gray-100 dark:hover:bg-slate-600'
             }`}
           >
             <PhoneCall className="h-4 w-4 mr-2" />
@@ -407,7 +407,7 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
           </button>
           <button
             onClick={() => setShowPromoteModal(true)}
-            className="w-full inline-flex items-center justify-center px-4 py-2 border border-violet-300 dark:border-violet-700 text-sm font-medium rounded-md text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-900/20 hover:bg-violet-100 dark:hover:bg-violet-900/40 transition-colors"
+            className="w-full inline-flex items-center justify-center px-4 py-2 border border-brand-300 dark:border-brand-700 text-sm font-medium rounded-md text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-900/20 hover:bg-brand-100 dark:hover:bg-brand-900/40 transition-colors"
           >
             <Calendar className="h-4 w-4 mr-2" />
             Promote to Event
@@ -419,12 +419,12 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
                 value={overrideReason}
                 onChange={e => setOverrideReason(e.target.value)}
                 placeholder="Override reason (optional)"
-                className="w-full rounded-md border-orange-200 dark:border-orange-700 dark:bg-slate-900 dark:text-white dark:placeholder-slate-400 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400"
+                className="w-full rounded-md border-orange-200 dark:border-orange-700 dark:bg-canvas dark:text-white dark:placeholder-slate-400 px-3 py-2 text-sm focus:ring-2 focus:ring-orange-400 focus:border-orange-400"
               />
               <button
                 onClick={handleOverrideApprove}
                 disabled={loading}
-                className="w-full inline-flex items-center justify-center px-4 py-2 text-sm font-bold rounded-md text-white bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 disabled:opacity-50 transition-colors"
+                className="w-full inline-flex items-center justify-center px-4 py-2 text-sm font-semibold rounded-md text-white bg-orange-500 hover:bg-orange-600 disabled:opacity-50 transition-colors"
               >
                 Confirm Override Approval
               </button>
@@ -448,9 +448,9 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
             </div>
           )}
           {booking.status === 'promoted' && (
-            <div className="rounded-lg border border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-900/20 px-3 py-2 text-sm">
-              <p className="font-semibold text-violet-800 dark:text-violet-300">Promoted to an event</p>
-              <p className="text-violet-700 dark:text-violet-400">
+            <div className="rounded-lg border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-900/20 px-3 py-2 text-sm">
+              <p className="font-semibold text-brand-800 dark:text-brand-300">Promoted to an event</p>
+              <p className="text-brand-700 dark:text-brand-400">
                 This request became a calendar event, which now holds the reservation. Manage it from the Events tab — this booking no longer reserves seats.
               </p>
             </div>
@@ -471,7 +471,7 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
             className={`w-full inline-flex items-center justify-center px-4 py-2 border text-sm font-medium rounded-md transition-colors ${
               booking.admin_contacted
                 ? 'border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/50'
-                : 'border-gray-300 dark:border-slate-600 text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-slate-700 hover:bg-gray-100 dark:hover:bg-slate-600'
+                : 'border-line text-mute bg-gray-50 dark:bg-slate-700 hover:bg-gray-100 dark:hover:bg-slate-600'
             }`}
           >
             <PhoneCall className="h-4 w-4 mr-2" />
@@ -481,7 +481,7 @@ export default function BookingApprovalCard({ booking, onUpdate }: BookingApprov
       )}
 
       {/* Timestamp */}
-      <div className="mt-4 text-xs text-gray-500 dark:text-gray-400">
+      <div className="mt-4 text-xs text-mute">
         <Clock className="h-3 w-3 inline mr-1" />
         Requested {formatDate(booking.created_at, 'MMM d, yyyy h:mm a')}
       </div>

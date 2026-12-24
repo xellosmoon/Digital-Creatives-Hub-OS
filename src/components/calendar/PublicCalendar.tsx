@@ -305,11 +305,11 @@ export default function PublicCalendar(): JSX.Element {
         <EventSpotlight event={spotlightEvent} onSelect={() => handleEventClick(spotlightEvent)} />
       )}
 
-      <div className="bg-white dark:bg-slate-800 rounded-lg shadow">
+      <div className="bg-white dark:bg-tint rounded-lg shadow">
         {/* Calendar Header */}
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-slate-700">
+        <div className="px-6 py-4 border-b border-line">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-lg font-semibold text-ink">
               {view === 'week'
                 ? `${format(weekDays[0], 'MMM d')} – ${format(weekDays[6], isSameMonth(weekDays[0], weekDays[6]) ? 'd, yyyy' : 'MMM d, yyyy')}`
                 : format(currentDate, 'MMMM yyyy')}
@@ -318,26 +318,26 @@ export default function PublicCalendar(): JSX.Element {
               <div className="mr-2 inline-flex rounded-full bg-slate-100 dark:bg-slate-700 p-1" role="group" aria-label="Calendar view">
                 {(['month', 'week'] as const).map((v) => (
                   <button key={v} type="button" onClick={() => switchView(v)} aria-pressed={view === v}
-                    className={`px-3.5 py-1 rounded-full text-sm font-bold capitalize transition-all ${view === v ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>
+                    className={`px-3.5 py-1 rounded-full text-sm font-semibold capitalize transition-all ${view === v ? 'bg-brand-600 text-white shadow' : 'text-mute hover:text-slate-900 dark:hover:text-white'}`}>
                     {v}
                   </button>
                 ))}
               </div>
               <button onClick={() => (view === 'week' ? showWeek(addDays(weekStart, -7)) : navigateMonth('prev'))} aria-label={view === 'week' ? 'Previous week' : 'Previous month'} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-md">
-                <ChevronLeft className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+                <ChevronLeft className="h-5 w-5 text-mute" />
               </button>
-              <button onClick={() => { setCurrentDate(new Date()); setWeekStart(startOfWeek(new Date())); }} className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300">
+              <button onClick={() => { setCurrentDate(new Date()); setWeekStart(startOfWeek(new Date())); }} className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-md text-sm font-medium text-mute">
                 Today
               </button>
               <button onClick={() => (view === 'week' ? showWeek(addDays(weekStart, 7)) : navigateMonth('next'))} aria-label={view === 'week' ? 'Next week' : 'Next month'} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-md">
-                <ChevronRight className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+                <ChevronRight className="h-5 w-5 text-mute" />
               </button>
             </div>
           </div>
         </div>
 
         {/* Category Filter Bar */}
-        <div className="px-6 py-3 border-b border-gray-100 dark:border-slate-700 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <div className="px-6 py-3 border-b border-line flex items-center gap-2 overflow-x-auto no-scrollbar">
           {EVENT_CATEGORIES.map(category => {
             const isActive = activeFilter === category;
             return (
@@ -346,8 +346,8 @@ export default function PublicCalendar(): JSX.Element {
                 onClick={() => setActiveFilter(category)}
                 className={`px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-300 ease-out whitespace-nowrap ${
                   isActive
-                    ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-md shadow-indigo-500/20 scale-105'
-                    : 'bg-slate-100/80 dark:bg-slate-700/80 hover:bg-slate-200/80 dark:hover:bg-slate-600/80 text-slate-600 dark:text-slate-300 border border-slate-200/50 dark:border-slate-600/50'
+                    ? 'bg-brand-600 text-white shadow-md shadow-black/5 scale-105'
+                    : 'bg-slate-100/80 dark:bg-slate-700/80 hover:bg-slate-200/80 dark:hover:bg-slate-600/80 text-mute border border-slate-200/50 dark:border-line'
                 }`}
               >
                 {category}
@@ -377,7 +377,7 @@ export default function PublicCalendar(): JSX.Element {
               {/* Day Headers */}
               <div className="grid grid-cols-7 gap-px mb-2">
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => (
-                  <div key={d} className="text-center text-sm font-medium text-gray-700 dark:text-gray-300 py-2">{d}</div>
+                  <div key={d} className="text-center text-sm font-medium text-mute py-2">{d}</div>
                 ))}
               </div>
 
@@ -406,7 +406,7 @@ export default function PublicCalendar(): JSX.Element {
                   if (occPct > 75 || isFullBlock) {
                     heatmapClass = 'border-amber-400/80 shadow-[0_0_16px_rgba(251,191,36,0.25)] z-10 relative';
                   } else if (occPct >= 40) {
-                    heatmapClass = 'border-indigo-300/80 shadow-[0_0_12px_rgba(99,102,241,0.15)] z-10 relative';
+                    heatmapClass = 'border-brand-300/80 shadow-[0_0_12px_rgba(44,109,184,0.15)] z-10 relative';
                   }
 
                   // Subtle category-tinted wash so a day with events reads
@@ -415,10 +415,10 @@ export default function PublicCalendar(): JSX.Element {
                   const dominantCategory = dayEvents.length > 0 ? normalizeEventCategory(dayEvents[0].category) : null;
                   const categoryWashClass = dominantCategory
                     ? {
-                        tech_dev: 'bg-cyan-50/60 dark:bg-cyan-950/20',
+                        tech_dev: 'bg-brand-50/60 dark:bg-brand-950/20',
                         workshops: 'bg-amber-50/60 dark:bg-amber-950/20',
                         community: 'bg-emerald-50/60 dark:bg-emerald-950/20',
-                        other: 'bg-blue-50/60 dark:bg-blue-950/20',
+                        other: 'bg-brand-50/60 dark:bg-brand-950/20',
                       }[dominantCategory]
                     : '';
 
@@ -430,18 +430,18 @@ export default function PublicCalendar(): JSX.Element {
                         setShowTimelineModal(true);
                       }}
                       className={`
-                        ${categoryWashClass || 'bg-white dark:bg-slate-900'} p-2 min-h-[112px] relative group border overflow-hidden
+                        ${categoryWashClass || 'bg-white dark:bg-canvas'} p-2 min-h-[112px] relative group border overflow-hidden
                         ${heatmapClass}
-                        ${!isCurrentMonth ? 'text-gray-400 dark:text-gray-500' : ''}
-                        ${isToday ? 'ring-2 ring-inset ring-indigo-500' : ''}
+                        ${!isCurrentMonth ? 'text-mute' : ''}
+                        ${isToday ? 'ring-2 ring-inset ring-brand-500' : ''}
                         ${isSelected ? 'ring-2 ring-primary-500' : ''}
                         transition-all duration-200 ease-out
-                        ${isFuture ? 'cursor-pointer hover:-translate-y-1 hover:scale-[1.02] hover:z-20 hover:shadow-xl hover:border-indigo-400/80 hover:bg-white dark:hover:bg-slate-800' : 'cursor-not-allowed opacity-60'}
+                        ${isFuture ? 'cursor-pointer hover:-translate-y-1 hover:scale-[1.02] hover:z-20 hover:shadow-xl hover:border-brand-400/80 hover:bg-white dark:hover:bg-tint' : 'cursor-not-allowed opacity-60'}
                       `}
                     >
                       {/* Day number + add icon */}
                       <div className="flex justify-between items-start mb-1">
-                        <span className={`text-base font-bold transition-colors group-hover:text-indigo-600 dark:group-hover:text-indigo-400 ${isToday ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-700 dark:text-gray-300'}`}>
+                        <span className={`text-base font-semibold transition-colors group-hover:text-brand-600 dark:group-hover:text-brand-400 ${isToday ? 'text-brand-600 dark:text-brand-400' : 'text-mute'}`}>
                           {format(day, 'd')}
                         </span>
                         {isFuture && (
@@ -466,7 +466,7 @@ export default function PublicCalendar(): JSX.Element {
                               <div title={isFullBlock ? 'Full hub blocked' : `${historicHigh} attendees at peak`}>
                                 <div className="w-full bg-gray-100 rounded-full h-1.5">
                                   <div
-                                    className="bg-gradient-to-r from-green-400 via-yellow-400 to-red-400 h-1.5 rounded-full transition-all opacity-80"
+                                    className="bg-green-600 h-1.5 rounded-full transition-all opacity-80"
                                     style={{ width: `${isFullBlock ? 100 : Math.min(histPct, 100)}%` }}
                                   />
                                 </div>
@@ -494,12 +494,12 @@ export default function PublicCalendar(): JSX.Element {
                               <div>
                                 <div className="w-full bg-gray-100 rounded-full h-1.5">
                                   <div
-                                    className={`${isFullBlock ? 'bg-red-400' : 'bg-indigo-400'} h-1.5 rounded-full transition-all`}
+                                    className={`${isFullBlock ? 'bg-red-400' : 'bg-brand-400'} h-1.5 rounded-full transition-all`}
                                     style={{ width: `${isFullBlock ? 100 : Math.min(bookedPct, 100)}%` }}
                                   />
                                 </div>
                                 <div className="flex items-center gap-0.5 mt-0.5">
-                                  <CalendarClock className="w-3 h-3 text-indigo-400" />
+                                  <CalendarClock className="w-3 h-3 text-brand-400" />
                                   <span className="text-[10px] text-gray-500">
                                     Reserved: {isFullBlock ? 'Full hub blocked' : `${summary.bookedSeats}/${summary.totalSeats}`}
                                   </span>
@@ -511,7 +511,7 @@ export default function PublicCalendar(): JSX.Element {
                               <div>
                                 <div className="w-full bg-gray-100 rounded-full h-1.5">
                                   <div
-                                    className="bg-gradient-to-r from-green-400 via-yellow-400 to-red-400 h-1.5 rounded-full transition-all"
+                                    className="bg-green-600 h-1.5 rounded-full transition-all"
                                     style={{ width: `${Math.min(livePct, 100)}%` }}
                                   />
                                 </div>
@@ -546,11 +546,11 @@ export default function PublicCalendar(): JSX.Element {
                                 style={{ animationDelay: `${i * 70}ms` }}
                               >
                                 {slot && (
-                                  <span className="hidden sm:block text-[10px] font-bold opacity-90 leading-tight truncate">
+                                  <span className="hidden sm:block text-[10px] font-semibold opacity-90 leading-tight truncate">
                                     {prettyTime(slot.start_time)}–{prettyTime(slot.end_time)}
                                   </span>
                                 )}
-                                <span className="block text-[11px] font-black leading-tight sm:line-clamp-2">
+                                <span className="block text-[11px] font-semibold leading-tight sm:line-clamp-2">
                                   <span aria-hidden="true">{ev.is_featured ? '⭐' : m.emoji}</span>
                                   <span className="hidden sm:inline"> {ev.title}</span>
                                 </span>
@@ -585,11 +585,11 @@ export default function PublicCalendar(): JSX.Element {
                         {/* ── Bundle booking indicator ── */}
                         {summary.bundleBookings.length > 0 && (
                           <div
-                            className={`flex items-center gap-1 px-2 py-1 rounded-full bg-purple-50 border border-purple-200 hover:scale-105 transition-all duration-300 ease-out cursor-pointer ${activeFilter === 'All' || activeFilter === 'Coworking' ? 'opacity-100 scale-100' : 'opacity-20 scale-95 pointer-events-none'}`}
+                            className={`flex items-center gap-1 px-2 py-1 rounded-full bg-brand-50 border border-brand-200 hover:scale-105 transition-all duration-300 ease-out cursor-pointer ${activeFilter === 'All' || activeFilter === 'Coworking' ? 'opacity-100 scale-100' : 'opacity-20 scale-95 pointer-events-none'}`}
                             title={`${summary.bundleBookings.length} bundle booking${summary.bundleBookings.length > 1 ? 's' : ''}`}
                           >
-                            <Wrench className="w-3.5 h-3.5 text-purple-500" />
-                            <span className="text-xs font-medium text-purple-700">
+                            <Wrench className="w-3.5 h-3.5 text-brand-500" />
+                            <span className="text-xs font-medium text-brand-700">
                               {summary.bundleBookings.length} Bundle{summary.bundleBookings.length > 1 ? 's' : ''}
                             </span>
                           </div>

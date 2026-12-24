@@ -27,23 +27,23 @@ export const ACCESS_META: Record<GatheringAccess, {
     emoji: '🎉',
     blurb: 'Anyone can join. We list it on the calendar so people can come.',
     chip: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-400/30',
-    gradient: 'from-emerald-400 via-teal-500 to-cyan-500',
+    gradient: 'from-emerald-600 to-emerald-600',
   },
   exclusive: {
     label: 'Exclusive',
     short: 'Exclusive',
     emoji: '💌',
     blurb: 'By invitation. It shows on the calendar, marked Exclusive.',
-    chip: 'bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200 dark:bg-fuchsia-500/15 dark:text-fuchsia-200 dark:border-fuchsia-400/30',
-    gradient: 'from-fuchsia-500 via-pink-500 to-rose-500',
+    chip: 'bg-flame-100 text-flame-800 border-flame-200 dark:bg-flame-500/15 dark:text-flame-200 dark:border-flame-400/30',
+    gradient: 'from-flame-600 to-flame-600',
   },
   team: {
     label: 'Team session',
     short: 'Team session',
     emoji: '🧑‍💻',
     blurb: 'Your team working together at the Hub. It shows on the calendar as a team session.',
-    chip: 'bg-sky-100 text-sky-800 border-sky-200 dark:bg-sky-500/15 dark:text-sky-200 dark:border-sky-400/30',
-    gradient: 'from-sky-400 via-indigo-500 to-violet-500',
+    chip: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-500/20 dark:text-slate-200 dark:border-slate-400/30',
+    gradient: 'from-slate-500 to-slate-500',
   },
 };
 
@@ -63,11 +63,11 @@ export const GATHERING_KINDS = [
 export const TEAM_SESSION = 'Team session';
 
 export const SPACE_COLORS: Record<string, { chip: string; bar: string; dot: string }> = {
-  violet: { chip: 'bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-200', bar: 'bg-gradient-to-r from-violet-500 to-fuchsia-500', dot: 'bg-violet-500' },
-  teal: { chip: 'bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-200', bar: 'bg-gradient-to-r from-teal-500 to-cyan-500', dot: 'bg-teal-500' },
-  amber: { chip: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200', bar: 'bg-gradient-to-r from-amber-500 to-orange-500', dot: 'bg-amber-500' },
-  pink: { chip: 'bg-pink-100 text-pink-800 dark:bg-pink-500/20 dark:text-pink-200', bar: 'bg-gradient-to-r from-pink-500 to-rose-500', dot: 'bg-pink-500' },
-  sky: { chip: 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200', bar: 'bg-gradient-to-r from-sky-500 to-indigo-500', dot: 'bg-sky-500' },
+  violet: { chip: 'bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200', bar: 'bg-brand-600', dot: 'bg-brand-600' },
+  teal: { chip: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200', bar: 'bg-emerald-600', dot: 'bg-emerald-500' },
+  amber: { chip: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200', bar: 'bg-orange-500', dot: 'bg-amber-500' },
+  pink: { chip: 'bg-flame-100 text-flame-800 dark:bg-flame-500/20 dark:text-flame-200', bar: 'bg-flame-600', dot: 'bg-flame-500' },
+  sky: { chip: 'bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200', bar: 'bg-brand-300', dot: 'bg-brand-300' },
 };
 
 export const spaceColor = (c: string | null | undefined): { chip: string; bar: string; dot: string } =>
@@ -129,10 +129,10 @@ export function prettyTime(t: string): string {
  * a month of mostly-open events doesn't turn one flat green.
  */
 const OPEN_CARD_BY_CATEGORY: Record<string, string> = {
-  tech_dev: 'from-cyan-500 via-sky-500 to-blue-600',
-  workshops: 'from-orange-500 via-amber-500 to-red-500',
-  community: 'from-emerald-400 via-teal-500 to-cyan-500',
-  other: 'from-indigo-500 via-violet-500 to-purple-600',
+  tech_dev: 'from-brand-500 to-brand-500',
+  workshops: 'from-orange-500 to-orange-500',
+  community: 'from-emerald-600 to-emerald-600',
+  other: 'from-brand-800 to-brand-800',
 };
 
 export function cardGradient(ev: { access?: string | null; category?: string | null }): string {

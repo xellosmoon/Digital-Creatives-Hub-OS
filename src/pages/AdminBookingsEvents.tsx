@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import BrandedLoader from '../components/shared/BrandedLoader';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   addDays, addWeeks, format, isSameDay, parseISO, startOfMonth, startOfWeek, endOfMonth,
@@ -154,29 +155,29 @@ export default function AdminBookingsEvents({ defaultTab = 'inbox' }: { defaultT
   const teamMonth = published.filter((e) => accessOf(e) === 'team' && slotsOf(e).some((s) => s.date >= monthStart && s.date <= monthEnd)).length;
 
   const stats = [
-    { label: 'Waiting on you', value: pendingSeats.length + openProposals.length, emoji: '📥', grad: 'from-amber-400 to-orange-500', onClick: () => setTab('inbox') },
-    { label: 'Happening today', value: todayCount, emoji: '⚡', grad: 'from-emerald-400 to-teal-500', onClick: () => setTab('week') },
-    { label: 'Events next 7 days', value: weekCount, emoji: '🎉', grad: 'from-fuchsia-500 to-pink-500', onClick: () => setTab('week') },
-    { label: 'Team sessions this month', value: teamMonth, emoji: '🧑‍💻', grad: 'from-sky-400 to-indigo-500', onClick: () => setTab('events') },
+    { label: 'Waiting on you', value: pendingSeats.length + openProposals.length, emoji: '📥', grad: 'from-orange-500 to-orange-500', onClick: () => setTab('inbox') },
+    { label: 'Happening today', value: todayCount, emoji: '⚡', grad: 'from-emerald-600 to-emerald-600', onClick: () => setTab('week') },
+    { label: 'Events next 7 days', value: weekCount, emoji: '🎉', grad: 'from-brand-600 to-brand-600', onClick: () => setTab('week') },
+    { label: 'Team sessions this month', value: teamMonth, emoji: '🧑‍💻', grad: 'from-brand-600 to-brand-600', onClick: () => setTab('events') },
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-violet-50/60 via-white to-amber-50/30 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900">
+    <div className="min-h-screen bg-canvas">
       <style>{ADMIN_CSS}</style>
       <header className="abe-hero relative overflow-hidden text-white">
         <span className="absolute -right-8 -bottom-12 text-[11rem] opacity-15 select-none" aria-hidden="true">🗓️</span>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-20">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <Link to="/admin" className="inline-flex items-center gap-1.5 text-sm font-bold text-white/80 hover:text-white"><ArrowLeft className="h-4 w-4" /> Admin</Link>
-              <h1 className="mt-2 text-3xl sm:text-4xl font-black tracking-tight">Bookings &amp; Events</h1>
+              <Link to="/admin" className="inline-flex items-center gap-1.5 text-sm font-semibold text-white/80 hover:text-white"><ArrowLeft className="h-4 w-4" /> Admin</Link>
+              <h1 className="mt-2 text-3xl sm:text-4xl font-semibold tracking-tight">Bookings &amp; Events</h1>
               <p className="text-white/85">Seats, team sessions and gatherings, all in one place.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => load()} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur text-sm font-bold">
+              <button type="button" onClick={() => load()} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur text-sm font-semibold">
                 <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
               </button>
-              <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-violet-700 hover:bg-amber-50 text-sm font-black shadow-lg">
+              <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-brand-700 hover:bg-amber-50 text-sm font-semibold shadow-lg">
                 <Plus className="h-4 w-4" /> New event
               </button>
             </div>
@@ -191,8 +192,8 @@ export default function AdminBookingsEvents({ defaultTab = 'inbox' }: { defaultT
               className={`abe-rise relative overflow-hidden rounded-2xl bg-gradient-to-br ${s.grad} p-4 text-left text-white shadow-lg hover:-translate-y-0.5 transition-transform`}
               style={{ animationDelay: `${i * 60}ms` }}>
               <span className="absolute -right-2 -bottom-3 text-5xl opacity-30" aria-hidden="true">{s.emoji}</span>
-              <span className="block text-3xl font-black tabular-nums">{loading ? '…' : s.value}</span>
-              <span className="block text-xs font-bold uppercase tracking-wider text-white/90">{s.label}</span>
+              <span className="block text-3xl font-semibold tabular-nums">{loading ? '…' : s.value}</span>
+              <span className="block text-xs font-semibold uppercase tracking-wider text-white/90">{s.label}</span>
             </button>
           ))}
         </div>
@@ -203,16 +204,16 @@ export default function AdminBookingsEvents({ defaultTab = 'inbox' }: { defaultT
             const on = tab === t.key;
             return (
               <button key={t.key} type="button" onClick={() => setTab(t.key)}
-                className={`relative inline-flex items-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-full text-sm font-bold transition-all ${on ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-500/20 scale-105' : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-700 hover:border-violet-300'}`}>
+                className={`relative inline-flex items-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-full text-sm font-semibold transition-all ${on ? 'bg-brand-600 text-white shadow-lg shadow-black/5 scale-105' : 'bg-white dark:bg-tint text-mute border border-line hover:border-brand-300'}`}>
                 <span aria-hidden="true">{t.emoji}</span> {t.label}
-                {badge > 0 && <span className={`min-w-[1.4rem] h-[1.4rem] px-1 rounded-full text-[11px] font-black flex items-center justify-center ${on ? 'bg-white text-fuchsia-600' : 'bg-amber-500 text-white'}`}>{badge}</span>}
+                {badge > 0 && <span className={`min-w-[1.4rem] h-[1.4rem] px-1 rounded-full text-[11px] font-semibold flex items-center justify-center ${on ? 'bg-white text-brand-600' : 'bg-amber-500 text-white'}`}>{badge}</span>}
               </button>
             );
           })}
         </nav>
 
         {loading && !bookings.length && !events.length ? (
-          <div className="flex justify-center py-20"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600" /></div>
+          <div className="flex justify-center py-20"><BrandedLoader /></div>
         ) : (
           <div key={tab} className="abe-rise">
             {tab === 'inbox' && (
@@ -309,7 +310,7 @@ function InboxTab({ seats, proposals, onUpdate, ...act }: { seats: AdminBookingR
       <div className="flex flex-wrap gap-2 mb-5">
         {chips.map((c) => (
           <button key={c.k} type="button" onClick={() => setKind(c.k)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-bold border transition-all ${kind === c.k ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900' : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-slate-700 hover:border-gray-400'}`}>
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-semibold border transition-all ${kind === c.k ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900' : 'bg-white dark:bg-tint text-mute border-line hover:border-gray-400'}`}>
             {c.emoji} {c.label} <span className="opacity-60 tabular-nums">{counts[c.k]}</span>
           </button>
         ))}
@@ -322,14 +323,14 @@ function InboxTab({ seats, proposals, onUpdate, ...act }: { seats: AdminBookingR
           {shown.map((i) => {
             const header = i.date !== lastDay;
             lastDay = i.date;
-            const tag = i.kind === 'seats' ? { t: '💺 Seat booking', c: 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200' }
+            const tag = i.kind === 'seats' ? { t: '💺 Seat booking', c: 'bg-brand-100 text-brand-800 dark:bg-brand-500/20 dark:text-brand-200' }
               : i.kind === 'team' ? { t: '🧑‍💻 Team session', c: ACCESS_META.team.chip }
                 : { t: '🎉 Gathering', c: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200' };
             return (
               <div key={i.key}>
                 {header && <DayHeader date={i.date} />}
                 <div className="relative">
-                  <span className={`absolute -top-2.5 left-5 z-10 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider border border-white dark:border-slate-800 shadow-sm ${tag.c}`}>{tag.t}</span>
+                  <span className={`absolute -top-2.5 left-5 z-10 px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider border border-white dark:border-slate-800 shadow-sm ${tag.c}`}>{tag.t}</span>
                   {i.node}
                 </div>
               </div>
@@ -346,10 +347,10 @@ function DayHeader({ date }: { date: string }): JSX.Element {
   const d = valid ? parseISO(date) : null;
   const past = !!d && date < todayStr();
   return (
-    <h3 className="mt-6 mb-3 flex items-center gap-2 text-sm font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">
-      <span className={`h-2 w-2 rounded-full ${past ? 'bg-rose-500' : d && isSameDay(d, new Date()) ? 'bg-emerald-500 animate-pulse' : 'bg-violet-500'}`} />
+    <h3 className="mt-6 mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-widest text-mute">
+      <span className={`h-2 w-2 rounded-full ${past ? 'bg-flame-500' : d && isSameDay(d, new Date()) ? 'bg-emerald-500 animate-pulse' : 'bg-brand-500'}`} />
       {d ? (isSameDay(d, new Date()) ? 'Today' : format(d, 'EEEE, MMM d')) : 'No date'}
-      {past && <span className="normal-case tracking-normal font-bold text-rose-600">· already passed</span>}
+      {past && <span className="normal-case tracking-normal font-semibold text-flame-600">· already passed</span>}
     </h3>
   );
 }
@@ -390,16 +391,16 @@ function WeekTab({ events, seats, spaces, onOpen }: { events: CalendarEvent[]; s
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2">
-          <button type="button" aria-label="Previous week" onClick={() => setWeekStart((w) => addWeeks(w, -1))} className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 hover:border-violet-300"><ChevronLeft className="h-5 w-5" /></button>
-          <h2 className="text-lg font-black text-gray-900 dark:text-white min-w-[13rem] text-center">{format(days[0], 'MMM d')} – {format(days[6], 'MMM d, yyyy')}</h2>
-          <button type="button" aria-label="Next week" onClick={() => setWeekStart((w) => addWeeks(w, 1))} className="p-2 rounded-xl bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 hover:border-violet-300"><ChevronRight className="h-5 w-5" /></button>
-          <button type="button" onClick={() => setWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }))} className="px-3 py-2 rounded-xl text-sm font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-slate-800">This week</button>
+          <button type="button" aria-label="Previous week" onClick={() => setWeekStart((w) => addWeeks(w, -1))} className="p-2 rounded-xl bg-white dark:bg-tint border border-line hover:border-brand-300"><ChevronLeft className="h-5 w-5" /></button>
+          <h2 className="text-lg font-semibold text-ink min-w-[13rem] text-center">{format(days[0], 'MMM d')} – {format(days[6], 'MMM d, yyyy')}</h2>
+          <button type="button" aria-label="Next week" onClick={() => setWeekStart((w) => addWeeks(w, 1))} className="p-2 rounded-xl bg-white dark:bg-tint border border-line hover:border-brand-300"><ChevronRight className="h-5 w-5" /></button>
+          <button type="button" onClick={() => setWeekStart(startOfWeek(new Date(), { weekStartsOn: 1 }))} className="px-3 py-2 rounded-xl text-sm font-semibold text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-tint">This week</button>
         </div>
-        <div className="flex flex-wrap gap-2 text-xs font-bold">
+        <div className="flex flex-wrap gap-2 text-xs font-semibold">
           {(['open', 'exclusive', 'team'] as const).map((a) => (
             <span key={a} className={`px-2 py-1 rounded-full border ${ACCESS_META[a].chip}`}>{ACCESS_META[a].emoji} {ACCESS_META[a].short}</span>
           ))}
-          {clashes.size > 0 && <span className="px-2 py-1 rounded-full bg-rose-100 text-rose-700 border border-rose-200">⚠️ Overlap</span>}
+          {clashes.size > 0 && <span className="px-2 py-1 rounded-full bg-flame-100 text-flame-700 border border-flame-200">⚠️ Overlap</span>}
         </div>
       </div>
 
@@ -407,15 +408,15 @@ function WeekTab({ events, seats, spaces, onOpen }: { events: CalendarEvent[]; s
         <p className="mb-3 text-sm text-amber-700 dark:text-amber-300 font-semibold">Run migration 080 to get the Meeting Table, Creative Zone and Event Area rows. Until then everything sits under “Space not set”.</p>
       )}
 
-      <div className="overflow-x-auto rounded-3xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm">
+      <div className="overflow-x-auto rounded-3xl border border-line bg-white dark:bg-tint shadow-sm">
         <div className="grid min-w-[980px]" style={{ gridTemplateColumns: '170px repeat(7, minmax(0, 1fr))' }}>
-          <div className="sticky left-0 z-10 bg-gray-50 dark:bg-slate-900 border-b border-gray-200 dark:border-slate-700" />
+          <div className="sticky left-0 z-10 bg-gray-50 dark:bg-canvas border-b border-line" />
           {days.map((d) => {
             const isToday = isSameDay(d, new Date());
             return (
-              <div key={d.toISOString()} className={`px-2 py-3 text-center border-b border-l border-gray-200 dark:border-slate-700 ${isToday ? 'bg-gradient-to-b from-violet-100 to-white dark:from-violet-500/20 dark:to-slate-800' : 'bg-gray-50 dark:bg-slate-900'}`}>
-                <p className={`text-[11px] font-black uppercase tracking-wider ${isToday ? 'text-violet-700 dark:text-violet-300' : 'text-gray-400'}`}>{format(d, 'EEE')}</p>
-                <p className={`text-xl font-black ${isToday ? 'text-violet-700 dark:text-violet-200' : 'text-gray-800 dark:text-gray-100'}`}>{format(d, 'd')}</p>
+              <div key={d.toISOString()} className={`px-2 py-3 text-center border-b border-l border-line ${isToday ? 'bg-brand-100 dark:bg-brand-500/20' : 'bg-gray-50 dark:bg-canvas'}`}>
+                <p className={`text-[11px] font-semibold uppercase tracking-wider ${isToday ? 'text-brand-700 dark:text-brand-300' : 'text-gray-400'}`}>{format(d, 'EEE')}</p>
+                <p className={`text-xl font-semibold ${isToday ? 'text-brand-700 dark:text-brand-200' : 'text-ink'}`}>{format(d, 'd')}</p>
               </div>
             );
           })}
@@ -426,8 +427,8 @@ function WeekTab({ events, seats, spaces, onOpen }: { events: CalendarEvent[]; s
           ))}
 
           {/* Seat bookings strip */}
-          <div className="sticky left-0 z-10 bg-white dark:bg-slate-800 px-3 py-3 border-t border-gray-200 dark:border-slate-700">
-            <p className="text-sm font-black text-gray-800 dark:text-gray-100">💺 Seat bookings</p>
+          <div className="sticky left-0 z-10 bg-white dark:bg-tint px-3 py-3 border-t border-line">
+            <p className="text-sm font-semibold text-ink">💺 Seat bookings</p>
             <p className="text-[11px] text-gray-400">Solo + friends</p>
           </div>
           {days.map((d) => {
@@ -436,11 +437,11 @@ function WeekTab({ events, seats, spaces, onOpen }: { events: CalendarEvent[]; s
             const waiting = seats.filter((b) => b.booking_date === day && ['pending', 'under_review'].includes(b.status)).length;
             const seatsUsed = ok.reduce((n, b) => n + (b.seats_used || 0), 0);
             return (
-              <div key={day} className="px-2 py-3 border-t border-l border-gray-200 dark:border-slate-700 text-center">
+              <div key={day} className="px-2 py-3 border-t border-l border-line text-center">
                 {ok.length > 0 ? (
-                  <p className="text-sm font-black text-sky-700 dark:text-sky-300">{seatsUsed} seat{seatsUsed === 1 ? '' : 's'}<span className="block text-[11px] font-semibold text-gray-400">{ok.length} booking{ok.length === 1 ? '' : 's'}</span></p>
+                  <p className="text-sm font-semibold text-brand-700 dark:text-brand-300">{seatsUsed} seat{seatsUsed === 1 ? '' : 's'}<span className="block text-[11px] font-semibold text-gray-400">{ok.length} booking{ok.length === 1 ? '' : 's'}</span></p>
                 ) : <p className="text-xs text-gray-300 dark:text-slate-600">—</p>}
-                {waiting > 0 && <p className="mt-1 inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">{waiting} waiting</p>}
+                {waiting > 0 && <p className="mt-1 inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">{waiting} waiting</p>}
               </div>
             );
           })}
@@ -460,24 +461,24 @@ function RowCells({ row, days, items, clashes, onOpen }: {
 }): JSX.Element {
   return (
     <>
-      <div className="sticky left-0 z-10 bg-white dark:bg-slate-800 px-3 py-3 border-t border-gray-200 dark:border-slate-700">
-        <p className="flex items-center gap-2 text-sm font-black text-gray-800 dark:text-gray-100"><span className={`h-2.5 w-2.5 rounded-full ${row.dot}`} />{row.name}</p>
+      <div className="sticky left-0 z-10 bg-white dark:bg-tint px-3 py-3 border-t border-line">
+        <p className="flex items-center gap-2 text-sm font-semibold text-ink"><span className={`h-2.5 w-2.5 rounded-full ${row.dot}`} />{row.name}</p>
         <p className="text-[11px] text-gray-400 leading-tight">{row.sub}</p>
       </div>
       {days.map((d) => {
         const day = format(d, 'yyyy-MM-dd');
         const here = items.filter((p) => p.slot.date === day).sort((a, b) => a.slot.start_time.localeCompare(b.slot.start_time));
         return (
-          <div key={day} className="min-h-[86px] p-1.5 border-t border-l border-gray-200 dark:border-slate-700 space-y-1.5">
+          <div key={day} className="min-h-[86px] p-1.5 border-t border-l border-line space-y-1.5">
             {here.map((p) => {
               const m = ACCESS_META[p.access];
               const clash = clashes.has(`${p.ev.id}|${p.slot.date}`);
               return (
                 <button key={p.ev.id} type="button" onClick={() => onOpen(p.ev)}
-                  className={`abe-pop block w-full text-left rounded-xl px-2 py-1.5 bg-gradient-to-br ${cardGradient(p.ev)} text-white shadow-sm hover:scale-[1.03] hover:shadow-md transition-transform ${clash ? 'ring-2 ring-offset-1 ring-rose-500 dark:ring-offset-slate-800' : ''}`}
+                  className={`abe-pop block w-full text-left rounded-xl px-2 py-1.5 bg-gradient-to-br ${cardGradient(p.ev)} text-white shadow-sm hover:scale-[1.03] hover:shadow-md transition-transform ${clash ? 'ring-2 ring-offset-1 ring-flame-500 dark:ring-offset-slate-800' : ''}`}
                   title={`${p.ev.title} · ${m.label}${clash ? ' · overlaps another booking' : ''}`}>
-                  <span className="block text-[10px] font-bold opacity-90">{clash && '⚠️ '}{prettyTime(p.slot.start_time)}–{prettyTime(p.slot.end_time)}</span>
-                  <span className="block text-xs font-black leading-tight line-clamp-2">{m.emoji} {p.ev.title}</span>
+                  <span className="block text-[10px] font-semibold opacity-90">{clash && '⚠️ '}{prettyTime(p.slot.start_time)}–{prettyTime(p.slot.end_time)}</span>
+                  <span className="block text-xs font-semibold leading-tight line-clamp-2">{m.emoji} {p.ev.title}</span>
                 </button>
               );
             })}
@@ -540,14 +541,14 @@ function EventsTab({ events, proposals, onUpdate, ...act }: { events: CalendarEv
         <div className="flex flex-wrap gap-2">
           {filters.map((f) => (
             <button key={f.k} type="button" onClick={() => setFilter(f.k)}
-              className={`px-3.5 py-1.5 rounded-full text-sm font-bold border transition-all ${filter === f.k ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900' : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-slate-700 hover:border-gray-400'}`}>
+              className={`px-3.5 py-1.5 rounded-full text-sm font-semibold border transition-all ${filter === f.k ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900' : 'bg-white dark:bg-tint text-mute border-line hover:border-gray-400'}`}>
               {f.label}{f.k === 'declined' && ` (${declined.length})`}
             </button>
           ))}
         </div>
         <div className="flex gap-2">
-          <Link to="/admin/event-report" className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-violet-600 to-fuchsia-600"><BarChart3 className="h-4 w-4" /> Report</Link>
-          <button type="button" onClick={exportAll} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700"><Download className="h-4 w-4" /> Export</button>
+          <Link to="/admin/event-report" className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold text-white bg-brand-600"><BarChart3 className="h-4 w-4" /> Report</Link>
+          <button type="button" onClick={exportAll} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-tint border border-line"><Download className="h-4 w-4" /> Export</button>
         </div>
       </div>
 
@@ -555,11 +556,11 @@ function EventsTab({ events, proposals, onUpdate, ...act }: { events: CalendarEv
         <div className="flex flex-wrap items-center gap-2 mb-5">
           <div className="relative flex-1 min-w-[14rem] max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title or organization" className="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-white text-sm" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title or organization" className="w-full pl-9 pr-3 py-2 rounded-xl border border-line bg-white dark:bg-tint dark:text-white text-sm" />
           </div>
           {(['all', 'open', 'exclusive', 'team'] as const).map((a) => (
             <button key={a} type="button" onClick={() => setAccess(a)}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${access === a ? 'ring-2 ring-violet-500 ' : ''}${a === 'all' ? 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-200' : ACCESS_META[a].chip}`}>
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${access === a ? 'ring-2 ring-brand-500 ' : ''}${a === 'all' ? 'bg-white dark:bg-tint border-line text-gray-700 dark:text-gray-200' : ACCESS_META[a].chip}`}>
               {a === 'all' ? 'All kinds' : `${ACCESS_META[a].emoji} ${ACCESS_META[a].short}`}
             </button>
           ))}
@@ -584,7 +585,7 @@ function EventsTab({ events, proposals, onUpdate, ...act }: { events: CalendarEv
             const m = ACCESS_META[accessOf(e)];
             return (
               <div key={e.id} className="relative">
-                <span className={`absolute -top-2.5 left-5 z-10 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider border shadow-sm ${m.chip}`}>{m.emoji} {m.short}{e.gathering_type && accessOf(e) !== 'team' ? ` · ${e.gathering_type}` : ''}</span>
+                <span className={`absolute -top-2.5 left-5 z-10 px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider border shadow-sm ${m.chip}`}>{m.emoji} {m.short}{e.gathering_type && accessOf(e) !== 'team' ? ` · ${e.gathering_type}` : ''}</span>
                 <AdminEventCard event={e} onUpdate={onUpdate} />
               </div>
             );
@@ -643,16 +644,16 @@ function SeatsTab({ bookings, onUpdate }: { bookings: AdminBookingRow[]; onUpdat
         <div className="flex flex-wrap gap-2">
           {(['pending', 'approved', 'cancelled', 'rejected', 'all'] as const).map((f) => (
             <button key={f} type="button" onClick={() => { setFilter(f); setLimit(30); }}
-              className={`px-3.5 py-1.5 rounded-full text-sm font-bold border capitalize transition-all ${filter === f ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900' : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-slate-700 hover:border-gray-400'}`}>
+              className={`px-3.5 py-1.5 rounded-full text-sm font-semibold border capitalize transition-all ${filter === f ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900' : 'bg-white dark:bg-tint text-mute border-line hover:border-gray-400'}`}>
               {f} <span className="opacity-60 tabular-nums">{count(f)}</span>
             </button>
           ))}
         </div>
-        <button type="button" onClick={() => setShowExport(true)} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700"><Download className="h-4 w-4" /> Export</button>
+        <button type="button" onClick={() => setShowExport(true)} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-tint border border-line"><Download className="h-4 w-4" /> Export</button>
       </div>
       <div className="relative max-w-md mb-5">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email, reference or organization" className="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-white text-sm" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email, reference or organization" className="w-full pl-9 pr-3 py-2 rounded-xl border border-line bg-white dark:bg-tint dark:text-white text-sm" />
       </div>
       {list.length === 0 ? (
         <Empty emoji="💺" title="No seat bookings here" sub="Try another filter or search." />
@@ -660,7 +661,7 @@ function SeatsTab({ bookings, onUpdate }: { bookings: AdminBookingRow[]; onUpdat
         <div className="space-y-4">
           {list.slice(0, limit).map((b) => <BookingApprovalCard key={b.id} booking={b} onUpdate={onUpdate} />)}
           {list.length > limit && (
-            <button type="button" onClick={() => setLimit((l) => l + 30)} className="w-full py-3 rounded-2xl border-2 border-dashed border-gray-300 dark:border-slate-600 text-sm font-bold text-gray-500 hover:text-violet-700 hover:border-violet-400">
+            <button type="button" onClick={() => setLimit((l) => l + 30)} className="w-full py-3 rounded-2xl border-2 border-dashed border-line text-sm font-semibold text-gray-500 hover:text-brand-700 hover:border-brand-400">
               Show more ({list.length - limit} left)
             </button>
           )}
@@ -691,10 +692,10 @@ function SpacesTab({ spaces, onSaved }: { spaces: HubSpace[] | null; onSaved: ()
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <p className="text-sm text-gray-500 dark:text-gray-400 max-w-2xl">
+        <p className="text-sm text-mute max-w-2xl">
           Spaces that share a quadrant can’t be used at the same time (the Event Area takes Q2 and Q4). The layout is movable, so edit these whenever the furniture changes.
         </p>
-        <Link to="/admin/seats" className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700"><Settings2 className="h-4 w-4" /> Seat count &amp; blocked days</Link>
+        <Link to="/admin/seats" className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-tint border border-line"><Settings2 className="h-4 w-4" /> Seat count &amp; blocked days</Link>
       </div>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
         {spaces.map((s) => <SpaceCard key={s.id} space={s} onSaved={onSaved} />)}
@@ -737,27 +738,27 @@ function SpaceCard({ space, onSaved, nextSort = 0 }: { space: HubSpace | null; o
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-[220px] rounded-3xl border-2 border-dashed border-gray-300 dark:border-slate-600 flex flex-col items-center justify-center gap-2 text-gray-500 hover:text-violet-700 hover:border-violet-400 transition-colors">
-        <Plus className="h-8 w-8" /><span className="font-black">Add a space</span>
+      <button type="button" onClick={() => setOpen(true)} className="min-h-[220px] rounded-3xl border-2 border-dashed border-line flex flex-col items-center justify-center gap-2 text-gray-500 hover:text-brand-700 hover:border-brand-400 transition-colors">
+        <Plus className="h-8 w-8" /><span className="font-semibold">Add a space</span>
       </button>
     );
   }
 
-  const input = 'w-full rounded-xl border border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-900 dark:text-white px-3 py-2 text-sm';
+  const input = 'w-full rounded-xl border border-line bg-white dark:bg-canvas dark:text-white px-3 py-2 text-sm';
   return (
-    <div className={`relative overflow-hidden rounded-3xl border bg-white dark:bg-slate-800 shadow-sm ${f.is_active ? 'border-gray-200 dark:border-slate-700' : 'border-dashed border-gray-300 opacity-70'}`}>
+    <div className={`relative overflow-hidden rounded-3xl border bg-white dark:bg-tint shadow-sm ${f.is_active ? 'border-line' : 'border-dashed border-gray-300 opacity-70'}`}>
       <div className={`h-2 ${c.bar}`} />
       <div className="p-4 space-y-3">
-        <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Space name" className="w-full bg-transparent text-xl font-black text-gray-900 dark:text-white focus:outline-none" aria-label="Space name" />
+        <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Space name" className="w-full bg-transparent text-xl font-semibold text-ink focus:outline-none" aria-label="Space name" />
         <input value={f.area} onChange={(e) => setF({ ...f, area: e.target.value })} placeholder="Where is it? e.g. Q2 · the big table" className={input} aria-label="Where it is" />
         <div>
-          <p className="text-[11px] font-black uppercase tracking-wider text-gray-400 mb-1.5">Takes up</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1.5">Takes up</p>
           <div className="flex flex-wrap gap-1.5">
             {PARTS.map((p) => {
               const on = f.parts.includes(p.id);
               return (
                 <button key={p.id} type="button" onClick={() => setF({ ...f, parts: on ? f.parts.filter((x) => x !== p.id) : [...f.parts, p.id] })}
-                  className={`px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${on ? `${c.chip} border-transparent` : 'border-gray-200 dark:border-slate-600 text-gray-500'}`}>
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-all ${on ? `${c.chip} border-transparent` : 'border-line text-gray-500'}`}>
                   {p.label}
                 </button>
               );
@@ -775,14 +776,14 @@ function SpaceCard({ space, onSaved, nextSort = 0 }: { space: HubSpace | null; o
                 className={`h-6 w-6 rounded-full ${SPACE_COLORS[k].dot} ${f.color === k ? 'ring-2 ring-offset-2 ring-gray-900 dark:ring-white dark:ring-offset-slate-800' : ''}`} />
             ))}
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-bold text-gray-600 dark:text-gray-300 cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-mute cursor-pointer">
             <input type="checkbox" checked={f.is_active} onChange={(e) => setF({ ...f, is_active: e.target.checked })} className="rounded" /> In use
           </label>
         </div>
         <div className="flex gap-2 pt-1">
-          {!space && <button type="button" onClick={() => { setF(blank); setOpen(false); }} className="px-3 py-2 rounded-xl text-sm font-bold text-gray-500">Cancel</button>}
+          {!space && <button type="button" onClick={() => { setF(blank); setOpen(false); }} className="px-3 py-2 rounded-xl text-sm font-semibold text-gray-500">Cancel</button>}
           <button type="button" disabled={!dirty || saving} onClick={save}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-black text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 disabled:opacity-40">
+            className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-white bg-brand-600 disabled:opacity-40">
             <Save className="h-4 w-4" /> {space ? 'Save' : 'Add space'}
           </button>
         </div>
@@ -793,10 +794,10 @@ function SpaceCard({ space, onSaved, nextSort = 0 }: { space: HubSpace | null; o
 
 function Empty({ emoji, title, sub }: { emoji: string; title: string; sub: string }): JSX.Element {
   return (
-    <div className="text-center py-16 rounded-3xl bg-white/70 dark:bg-slate-800/70 border border-dashed border-gray-200 dark:border-slate-700">
+    <div className="text-center py-16 rounded-3xl bg-white/70 dark:bg-tint/70 border border-dashed border-line">
       <p className="text-5xl mb-2 abe-float inline-block" aria-hidden="true">{emoji}</p>
-      <p className="text-lg font-black text-gray-800 dark:text-gray-100">{title}</p>
-      <p className="text-sm text-gray-500 dark:text-gray-400 max-w-md mx-auto">{sub}</p>
+      <p className="text-lg font-semibold text-ink">{title}</p>
+      <p className="text-sm text-mute max-w-md mx-auto">{sub}</p>
     </div>
   );
 }
@@ -804,8 +805,7 @@ function Empty({ emoji, title, sub }: { emoji: string; title: string; sub: strin
 // `backwards` fill (not `both`) so finished animations don't leave a
 // transform behind — that would trap the fixed-position modals inside.
 const ADMIN_CSS = `
-.abe-hero { background: linear-gradient(120deg, #312e81, #7c3aed, #db2777, #f59e0b, #7c3aed); background-size: 300% 300%; animation: abe-bg 22s ease infinite; }
-@keyframes abe-bg { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+.abe-hero { background: #0C2D55; }
 .abe-rise { animation: abe-rise .45s cubic-bezier(.2,.9,.3,1.2) backwards; }
 @keyframes abe-rise { from { opacity: 0; transform: translateY(12px); } }
 .abe-pop { animation: abe-pop .35s cubic-bezier(.2,.9,.3,1.5) backwards; }

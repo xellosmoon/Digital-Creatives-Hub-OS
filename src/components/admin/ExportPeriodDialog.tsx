@@ -65,10 +65,10 @@ export default function ExportPeriodDialog({ title, basis, onExport, onClose }: 
     <button
       type="button"
       onClick={() => setMode(m)}
-      className={`px-3 py-1.5 rounded-full text-sm font-bold border transition-colors ${
+      className={`px-3 py-1.5 rounded-full text-sm font-semibold border transition-colors ${
         mode === m
-          ? 'bg-indigo-600 text-white border-indigo-600'
-          : 'bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-slate-600 hover:border-indigo-400'
+          ? 'bg-brand-600 text-white border-brand-600'
+          : 'bg-white dark:bg-canvas text-mute border-line hover:border-brand-400'
       }`}
     >
       {label}
@@ -77,11 +77,11 @@ export default function ExportPeriodDialog({ title, basis, onExport, onClose }: 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-      <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-md">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-slate-700">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
+      <div className="bg-white dark:bg-tint rounded-2xl shadow-xl w-full max-w-md">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-line">
+          <h2 className="text-lg font-semibold text-ink">{title}</h2>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-700" aria-label="Close">
-            <X className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+            <X className="h-5 w-5 text-mute" />
           </button>
         </div>
 
@@ -94,24 +94,24 @@ export default function ExportPeriodDialog({ title, basis, onExport, onClose }: 
           </div>
 
           {(mode === 'month' || mode === 'year') && (
-            <div className="flex items-center justify-between rounded-xl bg-indigo-50 dark:bg-indigo-900/20 px-3 py-3">
+            <div className="flex items-center justify-between rounded-xl bg-brand-50 dark:bg-brand-900/20 px-3 py-3">
               <button
                 type="button"
                 onClick={() => setMonth(mode === 'year' ? subMonths(month, 12) : subMonths(month, 1))}
-                className="p-2 rounded-lg hover:bg-white/70 dark:hover:bg-slate-700 text-indigo-700 dark:text-indigo-300"
+                className="p-2 rounded-lg hover:bg-white/70 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-300"
                 aria-label="Previous"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
               <div className="text-center">
-                <p className="text-xl font-extrabold text-indigo-900 dark:text-indigo-100">
+                <p className="text-xl font-semibold text-brand-900 dark:text-brand-100">
                   {mode === 'year' ? format(month, 'yyyy') : format(month, 'MMMM yyyy')}
                 </p>
                 {mode === 'month' && !isFutureMonth && month.getTime() !== thisMonth.getTime() && (
                   <button
                     type="button"
                     onClick={() => setMonth(thisMonth)}
-                    className="text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:underline"
+                    className="text-xs font-semibold text-brand-600 dark:text-brand-300 hover:underline"
                   >
                     Jump to this month
                   </button>
@@ -121,7 +121,7 @@ export default function ExportPeriodDialog({ title, basis, onExport, onClose }: 
                 type="button"
                 onClick={() => setMonth(mode === 'year' ? addMonths(month, 12) : addMonths(month, 1))}
                 disabled={mode === 'year' ? month.getFullYear() >= thisMonth.getFullYear() : month.getTime() >= thisMonth.getTime()}
-                className="p-2 rounded-lg hover:bg-white/70 dark:hover:bg-slate-700 text-indigo-700 dark:text-indigo-300 disabled:opacity-30 disabled:hover:bg-transparent"
+                className="p-2 rounded-lg hover:bg-white/70 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-300 disabled:opacity-30 disabled:hover:bg-transparent"
                 aria-label="Next"
               >
                 <ChevronRight className="h-5 w-5" />
@@ -132,23 +132,23 @@ export default function ExportPeriodDialog({ title, basis, onExport, onClose }: 
           {mode === 'custom' && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">From</label>
+                <label className="block text-xs font-medium text-mute mb-1">From</label>
                 <input
                   type="date"
                   value={customStart}
                   max={customEnd || undefined}
                   onChange={(e) => setCustomStart(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-line dark:bg-canvas dark:text-white text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">To</label>
+                <label className="block text-xs font-medium text-mute mb-1">To</label>
                 <input
                   type="date"
                   value={customEnd}
                   min={customStart || undefined}
                   onChange={(e) => setCustomEnd(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-line dark:bg-canvas dark:text-white text-sm"
                 />
               </div>
               {customInvalid && (
@@ -163,19 +163,19 @@ export default function ExportPeriodDialog({ title, basis, onExport, onClose }: 
             </p>
           )}
 
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+          <p className="text-xs text-mute">
             Records are counted by their <span className="font-semibold">{basis}</span>, in Philippine time.
           </p>
         </div>
 
-        <div className="px-6 py-4 border-t border-gray-100 dark:border-slate-700 flex justify-end gap-3">
-          <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200">
+        <div className="px-6 py-4 border-t border-line flex justify-end gap-3">
+          <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-mute hover:text-gray-800 dark:hover:text-gray-200">
             Cancel
           </button>
           <button
             onClick={handleExport}
             disabled={busy || customInvalid}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 disabled:opacity-50"
           >
             <Download className="h-4 w-4" />
             {busy ? 'Exporting…' : 'Export CSV'}

@@ -173,13 +173,13 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
 
   return (
     <div className="fixed inset-0 bg-gray-500 bg-opacity-75 dark:bg-slate-950 dark:bg-opacity-75 flex items-center justify-center p-4 z-50">
-      <div className="bg-white dark:bg-slate-800 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="bg-white dark:bg-tint rounded-lg max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center flex-shrink-0">
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+        <div className="px-6 py-4 border-b border-line flex justify-between items-center flex-shrink-0">
+          <h2 className="text-xl font-semibold text-ink">
             {isEditing ? 'Edit Team Member' : 'Add Team Member'}
           </h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-500 dark:text-gray-500 dark:hover:text-gray-300">
+          <button onClick={onClose} className="text-mute hover:text-gray-500 dark:hover:text-gray-300">
             <X className="h-6 w-6" />
           </button>
         </div>
@@ -188,7 +188,7 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 flex-1">
           {/* Name */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-mute mb-1">
               <User className="inline w-4 h-4 mr-1" />
               Full Name <span className="text-red-500">*</span>
             </label>
@@ -197,7 +197,7 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
               value={form.name}
               onChange={(e) => updateField('name', e.target.value)}
               placeholder="e.g., Jhonny Paul H. Lagura"
-              className="w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-slate-900 dark:border-slate-600 dark:text-white dark:placeholder-slate-400"
+              className="w-full rounded-md border-line shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-canvas dark:text-white dark:placeholder-slate-400"
               required
             />
           </div>
@@ -205,7 +205,7 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
           {/* Designations */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <label className="block text-sm font-medium text-mute">
                 <Briefcase className="inline w-4 h-4 mr-1" />
                 Positions & Organizations <span className="text-red-500">*</span>
               </label>
@@ -220,7 +220,7 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
             </div>
             <div className="space-y-3">
               {form.designations.map((des, index) => (
-                <div key={index} className="p-3 border border-gray-200 dark:border-slate-700 rounded-lg bg-gray-50 dark:bg-slate-900">
+                <div key={index} className="p-3 border border-line rounded-lg bg-gray-50 dark:bg-canvas">
                   <div className="flex items-start gap-2">
                     <div className="flex-1 space-y-2">
                       <input
@@ -228,14 +228,14 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
                         value={des.position}
                         onChange={(e) => updateDesignation(index, 'position', e.target.value)}
                         placeholder="Position (e.g., Head, Manager, Consultant)"
-                        className="w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm dark:bg-slate-800 dark:border-slate-600 dark:text-white dark:placeholder-slate-400"
+                        className="w-full rounded-md border-line shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm dark:bg-tint dark:text-white dark:placeholder-slate-400"
                       />
                       <input
                         type="text"
                         value={des.department || ''}
                         onChange={(e) => updateDesignation(index, 'department', e.target.value)}
                         placeholder="Department/Organization (optional)"
-                        className="w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm dark:bg-slate-800 dark:border-slate-600 dark:text-white dark:placeholder-slate-400"
+                        className="w-full rounded-md border-line shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm dark:bg-tint dark:text-white dark:placeholder-slate-400"
                       />
                     </div>
                     {form.designations.length > 1 && (
@@ -252,12 +252,12 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
                 </div>
               ))}
             </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">Add all positions this person holds across different organizations.</p>
+            <p className="text-xs text-mute mt-2">Add all positions this person holds across different organizations.</p>
           </div>
 
           {/* Bio */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label className="block text-sm font-medium text-mute mb-1">
               <FileText className="inline w-4 h-4 mr-1" />
               Bio
             </label>
@@ -266,15 +266,15 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
               onChange={(e) => updateField('bio', e.target.value)}
               rows={4}
               placeholder="A short description about this team member..."
-              className="w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-slate-900 dark:border-slate-600 dark:text-white dark:placeholder-slate-400"
+              className="w-full rounded-md border-line shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-canvas dark:text-white dark:placeholder-slate-400"
             />
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Optional. 2-3 sentences recommended.</p>
+            <p className="text-xs text-mute mt-1">Optional. 2-3 sentences recommended.</p>
           </div>
 
           {/* Contact Information */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-mute mb-1">
                 Phone Number
               </label>
               <input
@@ -282,12 +282,12 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
                 value={form.phone}
                 onChange={(e) => updateField('phone', e.target.value)}
                 placeholder="0975 670 6143"
-                className="w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-slate-900 dark:border-slate-600 dark:text-white dark:placeholder-slate-400"
+                className="w-full rounded-md border-line shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-canvas dark:text-white dark:placeholder-slate-400"
               />
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Optional. Displayed on About Us page.</p>
+              <p className="text-xs text-mute mt-1">Optional. Displayed on About Us page.</p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-mute mb-1">
                 Email Address
               </label>
               <input
@@ -295,15 +295,15 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
                 value={form.email}
                 onChange={(e) => updateField('email', e.target.value)}
                 placeholder="cdiisiligan@gmail.com"
-                className="w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-slate-900 dark:border-slate-600 dark:text-white dark:placeholder-slate-400"
+                className="w-full rounded-md border-line shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-canvas dark:text-white dark:placeholder-slate-400"
               />
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Optional. Displayed on About Us page.</p>
+              <p className="text-xs text-mute mt-1">Optional. Displayed on About Us page.</p>
             </div>
           </div>
 
           {/* Photo Upload */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="block text-sm font-medium text-mute mb-2">
               <Image className="inline w-4 h-4 mr-1" />
               Team Member Photo
             </label>
@@ -311,7 +311,7 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
             <div className="space-y-3">
               {/* File Upload Button */}
               <div>
-                <label className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 cursor-pointer dark:border-slate-600 dark:text-gray-300 dark:bg-slate-800 dark:hover:bg-slate-700">
+                <label className="inline-flex items-center px-4 py-2 border border-line rounded-md shadow-sm text-sm font-medium text-mute bg-white hover:bg-gray-50 cursor-pointer dark:bg-tint dark:hover:bg-slate-700">
                   <Upload className="w-4 h-4 mr-2" />
                   {uploading ? 'Uploading...' : 'Upload Photo'}
                   <input
@@ -322,16 +322,16 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
                     className="hidden"
                   />
                 </label>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Max 2MB. JPG, PNG, or WebP.</p>
+                <p className="text-xs text-mute mt-1">Max 2MB. JPG, PNG, or WebP.</p>
               </div>
 
               {/* OR divider */}
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-200 dark:border-slate-700"></div>
+                  <div className="w-full border-t border-line"></div>
                 </div>
                 <div className="relative flex justify-center text-xs">
-                  <span className="px-2 bg-white dark:bg-slate-800 text-gray-500 dark:text-gray-400">or paste URL</span>
+                  <span className="px-2 bg-white dark:bg-tint text-mute">or paste URL</span>
                 </div>
               </div>
 
@@ -341,17 +341,17 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
                 value={form.image_url}
                 onChange={(e) => updateField('image_url', e.target.value)}
                 placeholder="https://example.com/photo.jpg"
-                className="w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-slate-900 dark:border-slate-600 dark:text-white dark:placeholder-slate-400"
+                className="w-full rounded-md border-line shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-canvas dark:text-white dark:placeholder-slate-400"
               />
 
               {/* Preview */}
               {form.image_url && (
                 <div className="mt-3">
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">Preview:</p>
+                  <p className="text-xs text-mute mb-2">Preview:</p>
                   <img
                     src={form.image_url}
                     alt="Preview"
-                    className="h-24 w-24 rounded-full object-cover border-2 border-gray-200 dark:border-slate-600"
+                    className="h-24 w-24 rounded-full object-cover border-2 border-line"
                     onError={(e) => {
                       (e.target as HTMLImageElement).style.display = 'none';
                     }}
@@ -365,26 +365,26 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Featured Toggle */}
             <div>
-              <label className="flex items-center gap-2 cursor-pointer p-4 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors dark:border-slate-700 dark:hover:bg-slate-700">
+              <label className="flex items-center gap-2 cursor-pointer p-4 border border-line rounded-lg hover:bg-gray-50 transition-colors dark:hover:bg-slate-700">
                 <input
                   type="checkbox"
                   checked={form.is_featured}
                   onChange={(e) => updateField('is_featured', e.target.checked)}
-                  className="h-4 w-4 text-amber-600 focus:ring-amber-500 border-gray-300 rounded dark:border-slate-600 dark:bg-slate-900"
+                  className="h-4 w-4 text-amber-600 focus:ring-amber-500 border-line rounded dark:bg-canvas"
                 />
                 <div className="flex-1">
                   <div className="flex items-center gap-1.5">
                     <Star className="w-4 h-4 text-amber-500" />
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Featured Member</span>
+                    <span className="text-sm font-medium text-mute">Featured Member</span>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Display at top with larger card</p>
+                  <p className="text-xs text-mute mt-0.5">Display at top with larger card</p>
                 </div>
               </label>
             </div>
 
             {/* Sort Order */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label className="block text-sm font-medium text-mute mb-1">
                 <ArrowUpDown className="inline w-4 h-4 mr-1" />
                 Sort Order
               </label>
@@ -392,19 +392,19 @@ export default function TeamMemberModal({ member, onClose, onSaved }: TeamMember
                 type="number"
                 value={form.sort_order}
                 onChange={(e) => updateField('sort_order', parseInt(e.target.value) || 0)}
-                className="w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-slate-900 dark:border-slate-600 dark:text-white"
+                className="w-full rounded-md border-line shadow-sm focus:border-primary-500 focus:ring-primary-500 dark:bg-canvas dark:text-white"
               />
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Lower numbers appear first</p>
+              <p className="text-xs text-mute mt-1">Lower numbers appear first</p>
             </div>
           </div>
         </form>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-gray-200 dark:border-slate-700 flex justify-between flex-shrink-0">
+        <div className="px-6 py-4 border-t border-line flex justify-between flex-shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 dark:border-slate-600 dark:text-gray-300 dark:hover:bg-slate-700"
+            className="px-4 py-2 border border-line rounded-md text-mute hover:bg-gray-50 dark:hover:bg-slate-700"
           >
             Cancel
           </button>

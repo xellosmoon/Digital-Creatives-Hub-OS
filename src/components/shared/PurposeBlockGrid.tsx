@@ -40,12 +40,12 @@ export default function PurposeBlockGrid({
   return (
     <div className={className}>
       {label && (
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+        <label className="block text-sm font-medium text-mute mb-1">
           {label} {required && <span className="text-red-500 dark:text-red-400">*</span>}
         </label>
       )}
       {description && (
-        <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{description}</p>
+        <p className="text-xs text-mute mb-2">{description}</p>
       )}
       <div className={`grid ${gridColsClass} gap-3`}>
         {purposeOptions.map((purpose: Purpose, index: number) => {
@@ -69,7 +69,7 @@ export default function PurposeBlockGrid({
               />
               <div className="flex items-start gap-3">
                 <div className={`mt-0.5 w-5 h-5 rounded border-2 flex items-center justify-center transition-colors flex-shrink-0 ${
-                  isSelected ? 'border-white/40 bg-white/20' : 'border-current/30 bg-white/60 dark:bg-slate-800'
+                  isSelected ? 'border-white/40 bg-white/20' : 'border-current/30 bg-white/60 dark:bg-tint'
                 }`}>
                   {isSelected && <Check className="w-3 h-3 text-white" />}
                 </div>
@@ -84,7 +84,7 @@ export default function PurposeBlockGrid({
         })}
       </div>
       {selectedValues.length > 0 && (
-        <div className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+        <div className="mt-3 text-xs text-mute">
           Selected: {selectedValues.length} purpose{selectedValues.length !== 1 ? 's' : ''}
         </div>
       )}

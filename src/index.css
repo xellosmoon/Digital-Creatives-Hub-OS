@@ -2,6 +2,106 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Site tokens ───────────────────────────────────────────────────
+   Colours measured from the Digital Creatives Hub logo. Used through
+   Tailwind as bg-canvas, text-ink, text-mute, border-line, text-hub-blue… */
+:root {
+  --canvas: 255 255 255;
+  --tint: 245 247 250;
+  --ink: 12 45 85;
+  --mute: 82 101 127;
+  --line: 227 232 239;
+  --shape-blue: 21 72 129;
+    /* Analytics charts: the logo colours, adjusted so colour-blind readers can
+       tell neighbours apart. Keep this order. */
+    --chart-1: 44 109 184; --chart-2: 217 118 21; --chart-3: 18 146 106; --chart-4: 174 13 6;
+  --shape-yellow: 250 194 28;
+  --shape-red: 174 13 6;
+  --shape-orange: 217 118 21;
+  --logo-digital: 21 72 129;
+}
+.dark {
+  --canvas: 11 22 38;
+  --tint: 18 32 52;
+  --ink: 242 245 250;
+  --mute: 163 178 199;
+  --line: 34 50 74;
+  --shape-blue: 76 143 217;
+    --chart-1: 76 143 217; --chart-2: 217 134 31; --chart-3: 31 163 122; --chart-4: 224 82 74;
+  --shape-red: 229 72 61;
+  --logo-digital: 255 255 255;
+}
+
+/* clip, not hidden: full-width rows may poke out a few pixels sideways, and
+   hidden would stop position: sticky from working. */
+html, body { overflow-x: clip; }
+
+/* ── Homepage buttons (components/brand/HubButton.tsx) ─────────── */
+.hub-btn {
+  --c: #154881; --f: #fff; --dc: #FAC21C; --df: #0C2D55; --h: #0C2D55;
+  position: relative; isolation: isolate; overflow: hidden;
+  display: inline-flex; align-items: center; gap: 14px;
+  height: 72px; padding: 0 26px 0 12px; border-radius: 999px;
+  background: var(--c); color: var(--f);
+  font-weight: 600; font-size: 18px; white-space: nowrap; text-align: left;
+  transition: color .35s, transform .25s cubic-bezier(.3,1.6,.5,1);
+}
+.hub-btn-yellow { --c: #FAC21C; --f: #0C2D55; --dc: #AE0D06; --df: #fff; --h: #fff; }
+.hub-btn-red { --c: #AE0D06; --f: #fff; --dc: #FAC21C; --df: #AE0D06; --h: #0C2D55; }
+.dark .hub-btn-blue { --c: #2160A6; }
+.hub-btn-dot { position: relative; flex: none; width: 48px; height: 48px; display: grid; place-items: center; color: var(--df); }
+.hub-btn-dot::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 50%;
+  background: var(--dc); transition: transform .55s cubic-bezier(.3,.8,.3,1);
+}
+.hub-btn-dot svg { width: 24px; height: 24px; transition: transform .5s cubic-bezier(.3,1.8,.5,1); }
+.hub-btn-arrow { width: 20px; height: 20px; margin-left: 2px; transition: transform .35s cubic-bezier(.3,1.6,.5,1); }
+@media (hover: hover) {
+  .hub-btn:hover { color: var(--h); }
+  .hub-btn:hover .hub-btn-dot::before { transform: scale(14); }
+  .hub-btn:hover .hub-btn-dot svg { transform: rotate(-12deg) scale(1.15); }
+  .hub-btn:hover .hub-btn-arrow { transform: translateX(6px); }
+}
+.hub-btn:active { transform: scale(.96); }
+.hub-btn:focus-visible { outline: 2px solid rgb(var(--ink)); outline-offset: 4px; }
+
+/* Shape covers (components/brand/ShapeCover.tsx): the shapes ripple round
+   when the card they sit in is pointed at. */
+.shape-cell { transform-box: fill-box; transform-origin: center; transition: transform .6s cubic-bezier(.3,1.5,.5,1); }
+@media (hover: hover) { .group:hover .shape-cell { transform: rotate(90deg); } }
+
+/* Loader (components/shared/BrandedLoader.tsx) */
+.shape-load { animation: shape-load 2.4s cubic-bezier(.5,0,.3,1) infinite; }
+@keyframes shape-load {
+  0% { opacity: 0; transform: rotate(-120deg) scale(.2); }
+  7%, 20% { opacity: 1; transform: none; }
+  27%, 100% { opacity: 0; transform: rotate(120deg) scale(.2); }
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Drifting logo shapes (components/brand/FloatingShapes.tsx) */
+.shape-drift { animation: shape-drift 11s ease-in-out infinite; }
+@keyframes shape-drift {
+  0%, 100% { transform: none; }
+  33% { transform: translate(18px, -26px) rotate(60deg); }
+  66% { transform: translate(-14px, 14px) rotate(-40deg); }
+}
+
+/* Full-width moving rows: soft fade at both ends */
+.edge-fade {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-btn, .hub-btn *, .hub-btn-dot::before, .shape-cell { transition: none !important; }
+  .shape-drift { animation: none !important; }
+  .shape-load { animation: none !important; opacity: 0; }
+  .shape-load:first-child { opacity: 1; }
+}
+
 /* Blob Animation */
 @keyframes blob {
   0% {

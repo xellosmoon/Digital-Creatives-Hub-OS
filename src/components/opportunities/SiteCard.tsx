@@ -15,7 +15,7 @@ export function SiteLogo({ site, size = 'md' }: { site: Pick<OppSite, 'name' | '
   return (
     <span className={`op-logo relative grid shrink-0 place-items-center bg-white shadow-lg shadow-black/20 ${size === 'sm' ? 'ring-2' : 'ring-4'} ring-white/30 ${box}`}>
       {failed || !site.url ? (
-        <span className={`font-black bg-gradient-to-br ${PALETTE[site.color]} bg-clip-text text-transparent ${txt}`}>{initialsOf(site.name)}</span>
+        <span className={`font-semibold bg-gradient-to-br ${PALETTE[site.color]} bg-clip-text text-transparent ${txt}`}>{initialsOf(site.name)}</span>
       ) : (
         <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className={`${img} object-contain`} />
       )}
@@ -32,36 +32,35 @@ export default function SiteCard({ site, i = 0, preview = false }: { site: OppSi
   return (
     <Tag
       {...linkProps}
-      className={`op-card ${preview ? '' : 'bk-rise'} group relative flex flex-col overflow-hidden rounded-3xl p-5 text-white bg-gradient-to-br ${PALETTE[site.color]} shadow-xl shadow-black/10 hover:-translate-y-1.5 hover:shadow-2xl active:scale-[0.98] transition-all duration-300 ${big && !preview ? 'sm:col-span-2 sm:p-7' : ''}`}
+      className={`op-card ${preview ? '' : 'bk-rise'} group relative flex flex-col overflow-hidden rounded-3xl p-5 text-white bg-gradient-to-br ${PALETTE[site.color]} hover:-translate-y-1 active:scale-[0.98] transition-all duration-300 ${big && !preview ? 'sm:col-span-2 sm:p-7' : ''}`}
       style={preview ? undefined : { animationDelay: `${80 + i * 60}ms` }}
     >
       <span className="op-shine" aria-hidden="true" />
       <span className={`absolute -right-4 -bottom-6 opacity-20 transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-12 ${big ? 'text-[8rem]' : 'text-7xl'}`} aria-hidden="true">{site.emoji}</span>
-      <span className="absolute -left-10 -top-10 h-32 w-32 rounded-full bg-white/10" aria-hidden="true" />
 
       <span className="relative flex items-start justify-between gap-3">
         <SiteLogo site={site} size={big ? 'lg' : 'md'} />
         {big && (
-          <span className="op-pick inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-300 text-amber-900 text-[11px] font-black uppercase tracking-wider shadow-md">
+          <span className="op-pick inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-300 text-amber-900 text-[11px] font-semibold uppercase tracking-wider shadow-md">
             ⭐ Staff pick
           </span>
         )}
       </span>
 
-      <span className={`relative mt-4 block font-black leading-tight ${big ? 'text-3xl' : 'text-xl'}`}>{site.name || 'Site name'}</span>
-      <span className="relative block text-[11px] font-bold text-white/70">{site.url ? domainOf(site.url) : 'website.com'}</span>
+      <span className={`relative mt-4 block font-semibold leading-tight ${big ? 'text-3xl' : 'text-xl'}`}>{site.name || 'Site name'}</span>
+      <span className="relative block text-[11px] font-semibold text-white/70">{site.url ? domainOf(site.url) : 'website.com'}</span>
       <span className={`relative mt-2 block text-white/90 ${big ? 'text-base max-w-md' : 'text-sm'}`}>{site.blurb || 'What this site is best for.'}</span>
 
       {site.tags.length > 0 && (
         <span className="relative mt-3 flex flex-wrap gap-1.5">
           {site.tags.map(t => (
-            <span key={t} className="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur text-[11px] font-bold">{t}</span>
+            <span key={t} className="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur text-[11px] font-semibold">{t}</span>
           ))}
         </span>
       )}
 
       <span className="relative mt-auto pt-5">
-        <span className="flex items-center justify-center gap-1.5 w-full rounded-2xl bg-white/95 py-2.5 text-sm font-extrabold text-slate-900 shadow-md group-hover:bg-white transition-colors">
+        <span className="flex items-center justify-center gap-1.5 w-full rounded-2xl bg-white/95 py-2.5 text-sm font-semibold text-slate-900 shadow-md group-hover:bg-white transition-colors">
           Visit site <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
         </span>
       </span>

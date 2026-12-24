@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
-import { Armchair, PartyPopper, Package, Hourglass, Eye, CheckCircle, Activity, Radio } from 'lucide-react';
+import { Armchair, PartyPopper, Package, Hourglass, Eye, CheckCircle, Activity } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
 interface QueueRow {
@@ -30,25 +30,25 @@ const STAGE_STYLE: Record<Stage, { label: string; icon: typeof Hourglass; pill: 
     label: 'Waiting for review',
     icon: Hourglass,
     pill: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800',
-    chip: 'from-amber-400 to-orange-500',
+    chip: 'from-orange-500 to-orange-500',
   },
   reviewing: {
     label: 'Being reviewed',
     icon: Eye,
-    pill: 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-300 dark:border-indigo-800',
-    chip: 'from-indigo-500 to-violet-600',
+    pill: 'bg-brand-100 text-brand-700 border-brand-200 dark:bg-brand-900/30 dark:text-brand-300 dark:border-brand-800',
+    chip: 'from-brand-600 to-brand-600',
   },
   approved: {
     label: 'Approved',
     icon: CheckCircle,
     pill: 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800',
-    chip: 'from-emerald-500 to-teal-500',
+    chip: 'from-emerald-600 to-emerald-600',
   },
   in_use: {
     label: 'In use',
     icon: Activity,
-    pill: 'bg-cyan-100 text-cyan-700 border-cyan-200 dark:bg-cyan-900/30 dark:text-cyan-300 dark:border-cyan-800',
-    chip: 'from-cyan-500 to-blue-500',
+    pill: 'bg-slate-100 text-slate-700 border-line dark:bg-slate-700/40 dark:text-slate-200',
+    chip: 'from-slate-500 to-slate-500',
   },
 };
 
@@ -81,19 +81,19 @@ function Row({ row }: { row: QueueRow }): JSX.Element {
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <div className="h-9 w-9 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center flex-shrink-0">
-        <KindIcon className="h-4 w-4 text-[#0C2340] dark:text-slate-200" />
+        <KindIcon className="h-4 w-4 text-ink" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+        <p className="text-sm font-semibold text-ink truncate">
           <span className="font-mono tracking-wider">{row.code}</span>
-          <span className="font-normal text-gray-500 dark:text-gray-400"> · {row.label ?? KIND_LABEL[row.kind]}</span>
+          <span className="font-normal text-mute"> · {row.label ?? KIND_LABEL[row.kind]}</span>
         </p>
-        <p className="text-xs text-gray-500 dark:text-gray-400">
+        <p className="text-xs text-mute">
           {when}
-          {hours && <span className="font-semibold text-gray-700 dark:text-gray-300"> · {hours}</span>}
+          {hours && <span className="font-semibold text-mute"> · {hours}</span>}
         </p>
       </div>
-      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${stage.pill}`}>
+      <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap ${stage.pill}`}>
         <StageIcon className="h-3 w-3" />
         {stage.label}
       </span>
@@ -138,29 +138,24 @@ export default function RequestQueue(): JSX.Element | null {
   return (
     <div className="mt-12 space-y-6">
       {/* Spaces & events */}
-      <section className="rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm overflow-hidden">
-        <div className="px-5 pt-5 pb-4 bg-gradient-to-r from-[#0C2340] via-indigo-700 to-fuchsia-600 text-white">
-          <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-widest font-bold text-violet-200">
-            <Radio className="h-3.5 w-3.5" /> Live at the Hub
-          </p>
-          <h2 className="text-xl font-extrabold mt-0.5">Bookings &amp; event proposals</h2>
-          <p className="text-xs text-violet-100 mt-1">
-            Anonymous — just a code, a status and a date. Use the search above to see your own.
-          </p>
+      <section className="rounded-2xl border border-line overflow-hidden">
+        <div className="border-b border-line px-5 py-4">
+          <h2 className="text-lg font-semibold text-ink">Bookings &amp; event proposals</h2>
+          <p className="text-sm text-mute">Just a code, a status and a date. Use the search above to see your own.</p>
         </div>
 
-        <div className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-slate-700 border-b border-gray-100 dark:border-slate-700">
+        <div className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-slate-700 border-b border-line">
           {([['waiting', waiting], ['reviewing', reviewing], ['approved', approved]] as const).map(([stage, n]) => (
             <div key={stage} className="px-3 py-3 text-center">
-              <p className={`text-2xl font-extrabold bg-gradient-to-r ${STAGE_STYLE[stage].chip} bg-clip-text text-transparent`}>{n}</p>
-              <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">{STAGE_STYLE[stage].label}</p>
+              <p className={`text-2xl font-semibold tabular-nums text-ink`}>{n}</p>
+              <p className="text-[11px] font-semibold text-mute">{STAGE_STYLE[stage].label}</p>
             </div>
           ))}
         </div>
 
         {spaceRows.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-            Nothing in the queue — the Hub is wide open.
+          <p className="px-5 py-8 text-center text-sm text-mute">
+            Nothing in the queue. The Hub is wide open.
           </p>
         ) : (
           <ul className="divide-y divide-gray-100 dark:divide-slate-700">
@@ -170,16 +165,16 @@ export default function RequestQueue(): JSX.Element | null {
       </section>
 
       {/* Gadgets */}
-      <section className="rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-gray-100 dark:border-slate-700 flex items-center gap-2">
-          <Package className="h-5 w-5 text-fuchsia-600" />
+      <section className="rounded-2xl border border-line overflow-hidden">
+        <div className="px-5 py-4 border-b border-line flex items-center gap-2">
+          <Package className="h-5 w-5 text-brand-600" />
           <div>
-            <h2 className="text-lg font-extrabold text-gray-900 dark:text-white">Gadget borrowing</h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400">Which gadgets are spoken for, and when.</p>
+            <h2 className="text-lg font-semibold text-ink">Gadget borrowing</h2>
+            <p className="text-xs text-mute">Which gadgets are spoken for, and when.</p>
           </div>
         </div>
         {gadgetRows.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+          <p className="px-5 py-8 text-center text-sm text-mute">
             No gadget requests right now.
           </p>
         ) : (

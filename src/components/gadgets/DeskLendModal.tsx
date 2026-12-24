@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addHours, format } from 'date-fns';
-import confetti from 'canvas-confetti';
 import toast from 'react-hot-toast';
 import { X, Loader2, Check, Printer, Zap, Building2, ExternalLink } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { getErrorMessage } from '../../lib/getErrorMessage';
+import { burstConfetti } from '../../lib/confetti';
 import { calculateTotalRate, computeDurationHours } from '../../lib/pricingEngine';
 import { digitsOnly } from '../../lib/gadgetStatus';
 import type { Asset, Item, PricingTier, Borrowing, BorrowLocation } from '../../types/gadgets';
@@ -158,9 +158,7 @@ export default function DeskLendModal({ assets, items, borrowings, pricing, onCl
       }
       if (rows.length === 0) return;
       setMade(rows);
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        confetti({ particleCount: 90, spread: 70, origin: { y: 0.55 } });
-      }
+      burstConfetti();
     } catch (err) {
       toast.error(getErrorMessage(err, 'Could not save'));
     } finally {
@@ -169,22 +167,22 @@ export default function DeskLendModal({ assets, items, borrowings, pricing, onCl
   };
 
   const chip = (on: boolean): string =>
-    `px-3 py-1.5 rounded-full text-sm font-bold border-2 transition-all ${on
-      ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white border-transparent shadow-md'
-      : 'bg-white dark:bg-slate-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-slate-600 hover:border-fuchsia-300'}`;
-  const input = 'w-full px-3 py-2.5 rounded-xl border-2 border-gray-200 dark:border-slate-600 dark:bg-slate-900 dark:text-white text-sm focus:outline-none focus:border-fuchsia-500';
+    `px-3 py-1.5 rounded-full text-sm font-semibold border-2 transition-all ${on
+      ? 'bg-brand-600 text-white border-transparent shadow-md'
+      : 'bg-white dark:bg-canvas text-gray-700 dark:text-gray-200 border-line hover:border-brand-300'}`;
+  const input = 'w-full px-3 py-2.5 rounded-xl border-2 border-line dark:bg-canvas dark:text-white text-sm focus:outline-none focus:border-brand-500';
 
   const shownAsset = assetId ? assetById.get(assetId) : null;
   const unitsOfShown = shownAsset ? items.filter((i) => i.asset_id === shownAsset.id && i.status !== 'retired') : [];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={onClose}>
-      <div className="w-full max-w-2xl max-h-[94vh] overflow-y-auto bg-white dark:bg-slate-800 rounded-3xl shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 text-white">
+      <div className="w-full max-w-2xl max-h-[94vh] overflow-y-auto bg-white dark:bg-tint rounded-3xl shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="sticky top-0 z-10 flex items-center justify-between px-6 py-4 bg-brand-600 text-white">
           <div className="flex items-center gap-2">
             <Zap className="h-5 w-5" />
             <div>
-              <h2 className="text-lg font-black">{made ? 'Lent out! 🎉' : 'Lend now'}</h2>
+              <h2 className="text-lg font-semibold">{made ? 'Lent out! 🎉' : 'Lend now'}</h2>
               <p className="text-xs text-white/80">{made ? 'Hand over the gear.' : 'Starts now · approved on the spot · no account needed'}</p>
             </div>
           </div>
@@ -194,21 +192,21 @@ export default function DeskLendModal({ assets, items, borrowings, pricing, onCl
         {made ? (
           <div className="p-6 space-y-4">
             {made.map((b) => (
-              <div key={b.id} className="flex items-center justify-between rounded-2xl border-2 border-dashed border-fuchsia-300 px-4 py-3">
+              <div key={b.id} className="flex items-center justify-between rounded-2xl border-2 border-dashed border-brand-300 px-4 py-3">
                 <div>
-                  <p className="font-mono text-lg font-black text-gray-900 dark:text-white">{b.borrowing_reference}</p>
-                  <p className="text-sm text-gray-600 dark:text-gray-300">
+                  <p className="font-mono text-lg font-semibold text-ink">{b.borrowing_reference}</p>
+                  <p className="text-sm text-mute">
                     {(b as Borrowing & { asset?: { name: string } }).asset?.name} {b.item?.asset_tag && <span className="font-mono text-xs">· {b.item.asset_tag}</span>}
                   </p>
                 </div>
-                <p className="text-sm font-bold text-fuchsia-700 dark:text-fuchsia-300">back by {format(new Date(b.end_time), 'h:mm a')}</p>
+                <p className="text-sm font-semibold text-brand-700 dark:text-brand-300">back by {format(new Date(b.end_time), 'h:mm a')}</p>
               </div>
             ))}
             <div className="flex gap-3">
-              <button type="button" onClick={() => setPrinting(true)} className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-2xl border-2 border-fuchsia-200 text-fuchsia-700 dark:text-fuchsia-300 font-bold hover:bg-fuchsia-50 dark:hover:bg-fuchsia-500/10">
+              <button type="button" onClick={() => setPrinting(true)} className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-2xl border-2 border-brand-200 text-brand-700 dark:text-brand-300 font-semibold hover:bg-brand-50 dark:hover:bg-brand-500/10">
                 <Printer className="h-4 w-4" /> Print receiving form{made.length > 1 ? 's' : ''}
               </button>
-              <button type="button" onClick={onSuccess} className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-extrabold">Done</button>
+              <button type="button" onClick={onSuccess} className="flex-1 py-3 rounded-2xl bg-brand-600 text-white font-semibold">Done</button>
             </div>
             {printing && (
               <PrintForms
@@ -222,35 +220,35 @@ export default function DeskLendModal({ assets, items, borrowings, pricing, onCl
             {/* Who */}
             <div className="grid sm:grid-cols-2 gap-3">
               <label className="block sm:col-span-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Mobile number</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">Mobile number</span>
                 <div className="relative mt-1">
-                  <input autoFocus type="tel" inputMode="numeric" value={mobile} onChange={(e) => onMobile(e.target.value)} placeholder="09XX XXX XXXX" className={`${input} text-lg font-bold tracking-wider`} />
-                  {looking && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 animate-spin text-fuchsia-500" />}
+                  <input autoFocus type="tel" inputMode="numeric" value={mobile} onChange={(e) => onMobile(e.target.value)} placeholder="09XX XXX XXXX" className={`${input} text-lg font-semibold tracking-wider`} />
+                  {looking && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 animate-spin text-brand-500" />}
                   {!looking && known && <Check className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-emerald-500" />}
                 </div>
-                {known && <span className="text-xs font-bold text-emerald-600">Returning borrower — details filled in</span>}
+                {known && <span className="text-xs font-semibold text-emerald-600">Returning borrower — details filled in</span>}
               </label>
               <label className="block">
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Name</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">Name</span>
                 <input value={name} onChange={(e) => setName(e.target.value)} className={`${input} mt-1`} />
               </label>
               <label className="block">
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-500">School / office (optional)</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">School / office (optional)</span>
                 <input value={office} onChange={(e) => setOffice(e.target.value)} className={`${input} mt-1`} />
               </label>
             </div>
 
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Purpose</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">Purpose</p>
               <div className="flex flex-wrap gap-2">
                 {PURPOSES.map((p) => <button key={p} type="button" className={chip(purpose === p)} onClick={() => setPurpose(p)}>{p}</button>)}
-                <input value={PURPOSES.includes(purpose) ? '' : purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Other…" className="px-3 py-1.5 rounded-full text-sm border-2 border-gray-200 dark:border-slate-600 dark:bg-slate-900 dark:text-white w-36" />
+                <input value={PURPOSES.includes(purpose) ? '' : purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Other…" className="px-3 py-1.5 rounded-full text-sm border-2 border-line dark:bg-canvas dark:text-white w-36" />
               </div>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Where</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">Where</p>
                 <div className="flex gap-2">
                   <button type="button" className={chip(usage === 'inside')} onClick={() => { setUsage('inside'); setVenue(HUB); }}><Building2 className="inline h-4 w-4 mr-1" />At the Hub</button>
                   <button type="button" className={chip(usage === 'outside')} onClick={() => { setUsage('outside'); if (venue === HUB) setVenue(''); }}><ExternalLink className="inline h-4 w-4 mr-1" />Outside</button>
@@ -258,19 +256,19 @@ export default function DeskLendModal({ assets, items, borrowings, pricing, onCl
                 {usage === 'outside' && <input value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="Where will it go?" className={`${input} mt-2`} />}
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">For how long</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">For how long</p>
                 <div className="flex flex-wrap gap-2">
                   {DURATIONS.map((h) => <button key={h} type="button" className={chip(hours === h)} onClick={() => setHours(h)}>{h === 8 ? 'Day' : `${h}h`}</button>)}
                   <button type="button" className={chip(hours === 'custom')} onClick={() => setHours('custom')}>Until…</button>
                 </div>
                 {hours === 'custom' && <input type="datetime-local" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} className={`${input} mt-2`} />}
-                <p className="mt-2 text-xs font-bold text-fuchsia-700 dark:text-fuchsia-300">Back by {format(end, 'EEE h:mm a')}</p>
+                <p className="mt-2 text-xs font-semibold text-brand-700 dark:text-brand-300">Back by {format(end, 'EEE h:mm a')}</p>
               </div>
             </div>
 
             {/* What */}
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
                 Gear {checking && <Loader2 className="inline h-3.5 w-3.5 animate-spin" />}
               </p>
               <div className="flex flex-wrap gap-2">
@@ -288,15 +286,15 @@ export default function DeskLendModal({ assets, items, borrowings, pricing, onCl
                 })}
               </div>
               {shownAsset && (
-                <div className="mt-3 rounded-2xl bg-gray-50 dark:bg-slate-900/60 p-3">
-                  <p className="text-xs font-bold text-gray-500 mb-2">Tap the unit{unitsOfShown.length > 1 ? 's' : ''} you're handing over</p>
+                <div className="mt-3 rounded-2xl bg-gray-50 dark:bg-canvas/60 p-3">
+                  <p className="text-xs font-semibold text-gray-500 mb-2">Tap the unit{unitsOfShown.length > 1 ? 's' : ''} you're handing over</p>
                   <div className="flex flex-wrap gap-2">
                     {unitsOfShown.map((u) => {
                       const free = freeIds[shownAsset.id]?.includes(u.id);
                       const on = picked.includes(u.id);
                       return (
                         <button key={u.id} type="button" disabled={!free && !on} onClick={() => toggle(u.id)}
-                          className={`px-3 py-2 rounded-xl font-mono text-sm font-bold border-2 transition-all ${on ? 'bg-emerald-500 text-white border-emerald-500 scale-105' : free ? 'bg-white dark:bg-slate-800 border-emerald-300 text-emerald-700 dark:text-emerald-300' : 'bg-gray-100 dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-400 line-through'}`}
+                          className={`px-3 py-2 rounded-xl font-mono text-sm font-semibold border-2 transition-all ${on ? 'bg-emerald-500 text-white border-emerald-500 scale-105' : free ? 'bg-white dark:bg-tint border-emerald-300 text-emerald-700 dark:text-emerald-300' : 'bg-gray-100 dark:bg-tint border-line text-gray-400 line-through'}`}
                           title={free ? 'Free' : u.status !== 'available' ? u.status : 'Out or booked during this time'}>
                           {on && <Check className="inline h-3.5 w-3.5 mr-1" />}{u.asset_tag ?? u.serial_number ?? 'Unit'}
                         </button>
@@ -310,10 +308,10 @@ export default function DeskLendModal({ assets, items, borrowings, pricing, onCl
         )}
 
         {!made && (
-          <div className="sticky bottom-0 flex items-center justify-between gap-3 px-6 py-4 border-t border-gray-100 dark:border-slate-700 bg-white/95 dark:bg-slate-800/95 backdrop-blur">
+          <div className="sticky bottom-0 flex items-center justify-between gap-3 px-6 py-4 border-t border-line bg-white/95 dark:bg-tint/95 backdrop-blur">
             <p className="text-sm text-gray-500">{picked.length ? `${picked.length} unit${picked.length > 1 ? 's' : ''} selected` : 'Pick at least one unit'}</p>
             <button type="button" disabled={!canSave} onClick={save}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-500 text-white font-extrabold shadow-lg disabled:opacity-40">
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-brand-600 text-white font-semibold shadow-lg disabled:opacity-40">
               {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Zap className="h-5 w-5" />} Lend it
             </button>
           </div>

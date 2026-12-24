@@ -84,26 +84,26 @@ export default function AssetFormModal({ asset, onClose, onSuccess }: AssetFormM
     }
   };
 
-  const label = 'text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400';
-  const field = 'mt-1 w-full rounded-xl border-2 border-gray-200 dark:border-slate-600 dark:bg-slate-900 dark:text-white px-3 py-2 text-sm focus:outline-none focus:border-fuchsia-500';
+  const label = 'text-xs font-semibold uppercase tracking-wider text-mute';
+  const field = 'mt-1 w-full rounded-xl border-2 border-line dark:bg-canvas dark:text-white px-3 py-2 text-sm focus:outline-none focus:border-brand-500';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={onClose}>
-      <div className="w-full max-w-3xl max-h-[94vh] overflow-y-auto bg-white dark:bg-slate-800 rounded-3xl shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-3xl max-h-[94vh] overflow-y-auto bg-white dark:bg-tint rounded-3xl shadow-2xl" onClick={(e) => e.stopPropagation()}>
         {/* Live preview header */}
         <div className={`sticky top-0 z-10 overflow-hidden bg-gradient-to-br ${st.gradient} text-white px-6 py-5 transition-colors`}>
           <div className="absolute -right-8 -top-8 h-36 w-36 rounded-full bg-white/10" />
           <span className="absolute right-16 bottom-0 text-6xl drop-shadow-lg" aria-hidden="true">{st.emoji}</span>
           <button type="button" onClick={onClose} aria-label="Close" className="absolute right-4 top-4 p-2 rounded-full bg-white/15 hover:bg-white/25"><X className="h-5 w-5" /></button>
-          <p className="text-xs font-bold uppercase tracking-widest text-white/80">{isEdit ? 'Edit gadget' : 'New gadget'} · {CATEGORY_LABELS[category]}</p>
-          <p className="text-2xl font-black pr-28 truncate">{name.trim() || 'Untitled gadget'}</p>
-          <p className="text-xs font-bold text-white/85">{isActive ? 'Visible on the Gadgets page' : 'Hidden from the public'}</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-white/80">{isEdit ? 'Edit gadget' : 'New gadget'} · {CATEGORY_LABELS[category]}</p>
+          <p className="text-2xl font-semibold pr-28 truncate">{name.trim() || 'Untitled gadget'}</p>
+          <p className="text-xs font-semibold text-white/85">{isActive ? 'Visible on the Gadgets page' : 'Hidden from the public'}</p>
         </div>
 
         <div className="p-6 grid md:grid-cols-2 gap-x-6 gap-y-5">
           <label className="block md:col-span-2">
             <span className={label}>Name</span>
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Canon EOS R50" className={`${field} text-lg font-bold`} />
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Canon EOS R50" className={`${field} text-lg font-semibold`} />
           </label>
 
           <div className="md:col-span-2">
@@ -111,7 +111,7 @@ export default function AssetFormModal({ asset, onClose, onSuccess }: AssetFormM
             <div className="mt-2 flex flex-wrap gap-2">
               {CATEGORIES.map((c) => (
                 <button key={c} type="button" onClick={() => setCategory(c)}
-                  className={`px-3 py-1.5 rounded-full text-sm font-bold border-2 transition-all ${category === c ? `bg-gradient-to-r ${CATEGORY_STYLE[c].gradient} text-white border-transparent shadow-md scale-105` : 'border-gray-200 dark:border-slate-600 text-gray-600 dark:text-gray-300'}`}>
+                  className={`px-3 py-1.5 rounded-full text-sm font-semibold border-2 transition-all ${category === c ? `bg-gradient-to-r ${CATEGORY_STYLE[c].gradient} text-white border-transparent shadow-md scale-105` : 'border-line text-mute'}`}>
                   {CATEGORY_STYLE[c].emoji} {CATEGORY_LABELS[c]}
                 </button>
               ))}
@@ -123,9 +123,9 @@ export default function AssetFormModal({ asset, onClose, onSuccess }: AssetFormM
             <div className="mt-2 grid grid-cols-3 gap-2">
               {LOCATION_MODES.map((m) => (
                 <button key={m.value} type="button" onClick={() => setLocationMode(m.value)}
-                  className={`rounded-2xl border-2 px-3 py-3 text-left transition-all ${locationMode === m.value ? 'border-fuchsia-500 bg-fuchsia-50 dark:bg-fuchsia-500/15 shadow-md' : 'border-gray-200 dark:border-slate-600'}`}>
-                  <m.icon className={`h-5 w-5 ${locationMode === m.value ? 'text-fuchsia-600' : 'text-gray-400'}`} />
-                  <span className="block mt-1 text-sm font-extrabold text-gray-900 dark:text-white">{m.label}</span>
+                  className={`rounded-2xl border-2 px-3 py-3 text-left transition-all ${locationMode === m.value ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/15 shadow-md' : 'border-line'}`}>
+                  <m.icon className={`h-5 w-5 ${locationMode === m.value ? 'text-brand-600' : 'text-gray-400'}`} />
+                  <span className="block mt-1 text-sm font-semibold text-ink">{m.label}</span>
                   <span className="block text-[11px] text-gray-500">{m.hint}</span>
                 </button>
               ))}
@@ -141,9 +141,9 @@ export default function AssetFormModal({ asset, onClose, onSuccess }: AssetFormM
             <span className={label}>Comes with (printed on the receiving form)</span>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {included.map((it) => (
-                <span key={it} className="inline-flex items-center gap-1 pl-3 pr-1 py-1 rounded-full bg-fuchsia-50 dark:bg-fuchsia-500/15 text-fuchsia-800 dark:text-fuchsia-200 text-xs font-bold">
+                <span key={it} className="inline-flex items-center gap-1 pl-3 pr-1 py-1 rounded-full bg-brand-50 dark:bg-brand-500/15 text-brand-800 dark:text-brand-200 text-xs font-semibold">
                   {it}
-                  <button type="button" onClick={() => setIncluded((c) => c.filter((x) => x !== it))} aria-label={`Remove ${it}`} className="p-0.5 rounded-full hover:bg-fuchsia-200/60"><X className="h-3 w-3" /></button>
+                  <button type="button" onClick={() => setIncluded((c) => c.filter((x) => x !== it))} aria-label={`Remove ${it}`} className="p-0.5 rounded-full hover:bg-brand-200/60"><X className="h-3 w-3" /></button>
                 </span>
               ))}
               {included.length === 0 && <span className="text-xs text-gray-400">Nothing yet</span>}
@@ -160,13 +160,13 @@ export default function AssetFormModal({ asset, onClose, onSuccess }: AssetFormM
             <span className={label}>Photo link (optional)</span>
             <div className="mt-1 flex gap-3">
               <input type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…" className={`${field} mt-0 flex-1`} />
-              <span className="h-[42px] w-[42px] flex-shrink-0 rounded-xl border-2 border-gray-200 dark:border-slate-600 overflow-hidden bg-gray-50 dark:bg-slate-900 flex items-center justify-center text-xl">
+              <span className="h-[42px] w-[42px] flex-shrink-0 rounded-xl border-2 border-line overflow-hidden bg-gray-50 dark:bg-canvas flex items-center justify-center text-xl">
                 {imageUrl.trim() && imgOk
                   ? <img src={imageUrl} alt="" className="h-full w-full object-cover" onError={() => setImgOk(false)} />
                   : <span aria-hidden="true">{st.emoji}</span>}
               </span>
             </div>
-            {!imgOk && <p className="mt-1 text-xs text-rose-500">That link doesn't load as an image.</p>}
+            {!imgOk && <p className="mt-1 text-xs text-flame-500">That link doesn't load as an image.</p>}
 
             <span className={`${label} block mt-4`}>Late fee (optional)</span>
             <div className="mt-1 flex gap-2">
@@ -185,20 +185,20 @@ export default function AssetFormModal({ asset, onClose, onSuccess }: AssetFormM
 
           <div className="md:col-span-2 flex flex-wrap items-center gap-4">
             <button type="button" onClick={() => setIsActive((v) => !v)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border-2 ${isActive ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200' : 'border-gray-300 text-gray-500'}`}>
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold border-2 ${isActive ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200' : 'border-gray-300 text-gray-500'}`}>
               {isActive ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />} {isActive ? 'Visible to the public' : 'Hidden'}
             </button>
             <label className="flex items-center gap-2 text-xs text-gray-400">
               Web name
-              <input value={slug} onChange={(e) => setSlug(e.target.value)} className="px-2 py-1 rounded-lg border border-gray-200 dark:border-slate-600 dark:bg-slate-900 dark:text-gray-300 font-mono text-xs w-48" />
+              <input value={slug} onChange={(e) => setSlug(e.target.value)} className="px-2 py-1 rounded-lg border border-line dark:bg-canvas dark:text-gray-300 font-mono text-xs w-48" />
             </label>
           </div>
         </div>
 
-        <div className="sticky bottom-0 flex justify-end gap-3 px-6 py-4 border-t border-gray-100 dark:border-slate-700 bg-white/95 dark:bg-slate-800/95 backdrop-blur">
-          <button type="button" onClick={onClose} className="px-4 py-2.5 text-sm font-bold text-gray-500 hover:text-gray-800 dark:hover:text-white">Cancel</button>
+        <div className="sticky bottom-0 flex justify-end gap-3 px-6 py-4 border-t border-line bg-white/95 dark:bg-tint/95 backdrop-blur">
+          <button type="button" onClick={onClose} className="px-4 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-800 dark:hover:text-white">Cancel</button>
           <button type="button" onClick={save} disabled={saving}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white font-extrabold shadow-lg disabled:opacity-50">
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-brand-600 text-white font-semibold shadow-lg disabled:opacity-50">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {isEdit ? 'Save changes' : 'Add gadget'}
           </button>
         </div>

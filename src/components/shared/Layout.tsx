@@ -2,10 +2,41 @@ import { ReactNode, useEffect, useState, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Session } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
-import { Home, Calendar, User, LogOut, Search, Settings, Shield, Package, ClipboardList, Armchair, Menu, X, ChevronDown, Briefcase, Info, Moon, Sun } from 'lucide-react';
+import { Home, Calendar, User, LogOut, Search, Settings, Shield, Package, ClipboardList, Armchair, Menu, X, ChevronDown, Briefcase, CalendarPlus, Info, Moon, Sun, type LucideIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import RealtimeNotifications from '../notifications/RealtimeNotifications';
+import HubLogo from '../brand/HubLogo';
 import Footer from './Footer';
+
+const NAV_LINKS: Array<{ to: string; label: string; icon: LucideIcon }> = [
+  { to: '/', label: 'Home', icon: Home },
+  { to: '/book', label: 'Book', icon: CalendarPlus },
+  { to: '/calendar', label: 'Calendar', icon: Calendar },
+  { to: '/opportunities', label: 'Opportunities', icon: Briefcase },
+  { to: '/gadgets', label: 'Gadgets', icon: Package },
+  { to: '/about', label: 'About', icon: Info },
+];
+
+const USER_LINKS: typeof NAV_LINKS = [
+  { to: '/dashboard', label: 'User Dashboard', icon: User },
+  { to: '/my-borrows', label: 'My Borrows', icon: ClipboardList },
+  { to: '/settings', label: 'Settings', icon: Settings },
+];
+
+const ADMIN_LINKS: typeof NAV_LINKS = [
+  { to: '/admin', label: 'Admin Dashboard', icon: Shield },
+  { to: '/admin/bookings', label: 'Bookings', icon: ClipboardList },
+  { to: '/admin/events', label: 'Events', icon: Calendar },
+  { to: '/admin/gadgets', label: 'Gadget Mgmt', icon: Package },
+  { to: '/admin/seats', label: 'Seat Mgmt', icon: Armchair },
+  { to: '/admin/opportunities', label: 'Opportunities', icon: Briefcase },
+];
+
+/** Saved choice first, otherwise whatever the device prefers. */
+function initialDarkMode(): boolean {
+  const saved = localStorage.getItem('darkMode');
+  return saved !== null ? saved === 'true' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
 
 interface LayoutProps {
   children: ReactNode;
@@ -18,20 +49,8 @@ export default function Layout({ children, session }: LayoutProps): JSX.Element 
   const [isAdmin, setIsAdmin] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState(initialDarkMode);
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    // Check for saved dark mode preference or system preference
-    const savedDarkMode = localStorage.getItem('darkMode');
-    if (savedDarkMode !== null) {
-      setDarkMode(savedDarkMode === 'true');
-    } else {
-      // Check system preference
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      setDarkMode(prefersDark);
-    }
-  }, []);
 
   useEffect(() => {
     // Apply dark mode class to html element
@@ -102,17 +121,9 @@ export default function Layout({ children, session }: LayoutProps): JSX.Element 
       ? ['/book', '/book/seat', '/book/gathering', '/bookings'].includes(location.pathname)
       : location.pathname === path;
 
-  const navLinkClass = (path: string): string =>
-    `relative text-xs uppercase tracking-wider text-slate-600 dark:text-slate-400 font-bold px-3 py-1.5 rounded-full transition-all duration-300 ease-out block overflow-hidden ${isActive(path)
-      ? 'text-slate-950 dark:text-white bg-slate-100/80 dark:bg-slate-700/80'
-      : 'hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-700/80 active:scale-95'
-    }`;
-
-  const mobileNavLinkClass = (path: string): string =>
-    `flex items-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${isActive(path)
-      ? 'bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white'
-      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white'
-    }`;
+  const menuItem = 'flex items-center gap-3 px-4 py-2.5 text-sm text-mute hover:text-ink hover:bg-tint transition-colors';
+  const iconButton = 'grid h-11 w-11 place-items-center rounded-full text-mute hover:text-ink transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-hub-yellow';
+  const findBooking = 'items-center justify-center gap-2 rounded-full bg-[#154881] text-white hover:bg-[#0C2D55] dark:bg-hub-yellow dark:text-[#0C2D55] dark:hover:bg-[#FFD655] font-medium transition-colors active:scale-95';
 
   // Get user initials for avatar
   const getUserInitials = (): string => {
@@ -121,287 +132,137 @@ export default function Layout({ children, session }: LayoutProps): JSX.Element 
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-900 flex flex-col">
+    <div className="min-h-screen bg-canvas text-ink flex flex-col transition-colors duration-300">
       {/* Navigation */}
-      <nav className="fixed top-4 left-1/2 -translate-x-1/2 w-[92%] max-w-7xl z-50">
-        <div className="bg-white/80 dark:bg-slate-800/80 backdrop-blur-lg border border-slate-200/50 dark:border-slate-700/50 rounded-full px-6 py-2.5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
-          <div className="flex justify-between items-center">
-            <div className="flex items-center min-w-0 flex-1 mr-2">
-              {/* Logo — truncates instead of overlapping the icons on the right
-                  when the viewport is too narrow to fit the full wordmark. */}
-              <Link to="/" className="flex items-center min-w-0">
-                <span className="font-black text-sm tracking-wider text-slate-900 dark:text-[#F59E0B] uppercase bg-clip-text text-transparent bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 dark:from-[#F59E0B] dark:via-orange-400 dark:to-[#F59E0B] truncate">
-                  Digital Creatives Hub
-                </span>
-              </Link>
+      <nav className="fixed top-2.5 md:top-4 inset-x-3.5 md:inset-x-6 z-50 mx-auto max-w-[1168px]" aria-label="Main">
+        <div className="flex h-[60px] md:h-[68px] items-center gap-2 rounded-full border border-line bg-canvas pl-4 pr-1.5 md:pl-6 md:pr-3 transition-colors duration-300">
+          <Link to="/" aria-label="Digital Creatives Hub home" className="shrink-0">
+            <HubLogo className="h-[30px] w-[145px] sm:h-9 sm:w-[174px]" />
+          </Link>
 
-              {/* Desktop Navigation Links — lg:items-center keeps every pill's
-                  own height regardless of neighbors; without it, flex's
-                  default align-items:stretch pulls every link to match the
-                  tallest one, and combined with rounded-full that turns the
-                  active pill into a circle instead of a pill. */}
-              <div className="hidden lg:ml-8 lg:flex lg:items-center lg:space-x-6">
-                <Link to="/" className={navLinkClass('/')}>
-                  Home
-                </Link>
-                <Link to="/book" className={navLinkClass('/book')}>
-                  Book
-                </Link>
-                <Link to="/calendar" className={navLinkClass('/calendar')}>
-                  Calendar
-                </Link>
-                <Link to="/opportunities" className={navLinkClass('/opportunities')}>
-                  Opportunities
-                </Link>
-                <Link to="/gadgets" className={navLinkClass('/gadgets')}>
-                  Gadgets
-                </Link>
-                <Link to="/about" className={navLinkClass('/about')}>
-                  About
-                </Link>
-              </div>
-            </div>
-
-            {/* Right side — flex-shrink-0 so these controls are never squeezed
-                or overlapped by the logo on narrow screens. */}
-            <div className="flex items-center gap-2 flex-shrink-0">
-              {/* Dark Mode Toggle */}
-              <button
-                onClick={() => setDarkMode(!darkMode)}
-                className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-500"
-                aria-label="Toggle dark mode"
-              >
-                {darkMode ? (
-                  <Sun className="h-5 w-5" />
-                ) : (
-                  <Moon className="h-5 w-5" />
-                )}
-              </button>
-
-              {/* Find Booking is the main call-to-action for guests now that
-                  there are no public accounts — it took over the spot Login
-                  used to have. Staff sign in from the footer. */}
+          <div className="mx-auto hidden lg:flex items-center gap-6 xl:gap-7 text-[15px]">
+            {NAV_LINKS.map(({ to, label }) => (
               <Link
-                to="/booking-lookup"
-                className="hidden sm:inline-flex items-center gap-1.5 bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold uppercase tracking-wider px-5 py-2.5 rounded-full whitespace-nowrap transition-all duration-300 shadow-[0_0_15px_rgba(34,211,238,0.45)] hover:shadow-[0_0_25px_rgba(34,211,238,0.65)] active:scale-95"
+                key={to}
+                to={to}
+                aria-current={isActive(to) ? 'page' : undefined}
+                className={`relative py-2 whitespace-nowrap transition-colors hover:text-ink ${isActive(to) ? 'font-medium text-ink' : 'text-mute'}`}
               >
-                <Search className="w-3.5 h-3.5" />
-                Find Booking
+                {label}
+                {isActive(to) && <span className="absolute inset-x-0 bottom-0.5 mx-auto h-1.5 w-1.5 rounded-full bg-hub-yellow" aria-hidden="true" />}
               </Link>
+            ))}
+          </div>
 
-              {session ? (
-                <>
-                  <RealtimeNotifications userEmail={session.user.email!} />
+          <div className="ml-auto lg:ml-0 flex items-center gap-1 shrink-0">
+            <button type="button" onClick={() => setDarkMode(!darkMode)} className={iconButton} aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
+              {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            </button>
 
-                  {/* User Dropdown */}
-                  <div className="relative" ref={dropdownRef}>
-                    <button
-                      id="user-menu-button"
-                      onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-                      className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-500"
-                      aria-expanded={userDropdownOpen}
-                      aria-haspopup="true"
-                    >
-                      {/* Avatar */}
-                      <div className={`h-8 w-8 rounded-full flex items-center justify-center text-white text-sm font-bold flex-shrink-0 ${isAdmin
-                          ? 'bg-gradient-to-br from-violet-500 to-purple-600'
-                          : 'bg-gradient-to-br from-cyan-500 to-cyan-600'
-                        }`}>
-                        {getUserInitials()}
+            {/* The main call-to-action for guests: there are no public
+                accounts. Staff sign in from the footer. */}
+            <Link to="/booking-lookup" className={`hidden ${session ? 'xl:inline-flex' : 'md:inline-flex'} h-11 px-5 text-[15px] whitespace-nowrap ${findBooking}`}>
+              Find booking
+            </Link>
+
+            {session && (
+              <>
+                <RealtimeNotifications userEmail={session.user.email!} />
+
+                {/* User Dropdown */}
+                <div className="relative" ref={dropdownRef}>
+                  <button
+                    id="user-menu-button"
+                    onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                    className="flex items-center gap-1 rounded-full p-1 hover:bg-tint transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-hub-yellow"
+                    aria-label="Your account"
+                    aria-expanded={userDropdownOpen}
+                    aria-haspopup="true"
+                  >
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-hub-yellow text-[#0C2D55] text-sm font-semibold">
+                      {getUserInitials()}
+                    </span>
+                    <ChevronDown className={`hidden sm:block w-4 h-4 text-mute transition-transform ${userDropdownOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {userDropdownOpen && (
+                    <div className="absolute right-0 mt-3 w-64 max-h-[75vh] overflow-y-auto rounded-3xl border border-line bg-canvas py-2 z-50 shadow-xl shadow-black/5 animate-in fade-in slide-in-from-top-1 duration-150">
+                      <div className="px-4 py-3 border-b border-line">
+                        <p className="text-sm font-medium text-ink truncate">{session.user.email}</p>
+                        <p className="text-xs text-mute">{isAdmin ? 'Administrator' : 'Member'}</p>
                       </div>
-                      <div className="hidden sm:block text-left">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-medium text-slate-700 dark:text-slate-300 max-w-[140px] truncate">
-                            {session.user.email}
-                          </span>
-                          {isAdmin && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-violet-100 dark:bg-violet-900/50 text-violet-700 dark:text-violet-300 font-bold uppercase tracking-wide">
-                              Admin
-                            </span>
-                          )}
-                        </div>
+                      <div className="py-1">
+                        {USER_LINKS.map(({ to, label, icon: Icon }) => (
+                          <Link key={to} to={to} className={menuItem} onClick={() => setUserDropdownOpen(false)}>
+                            <Icon className="w-4 h-4" /> {label}
+                          </Link>
+                        ))}
                       </div>
-                      <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${userDropdownOpen ? 'rotate-180' : ''}`} />
-                    </button>
-
-                    {/* Dropdown Menu */}
-                    {userDropdownOpen && (
-                      <div className="absolute right-0 mt-2 w-64 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-200/60 dark:border-slate-700/60 py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
-                        {/* User info header */}
-                        <div className="px-4 py-3 border-b border-slate-200/60 dark:border-slate-700/60">
-                          <div className="flex items-center gap-3">
-                            <div className={`h-10 w-10 rounded-full flex items-center justify-center text-white text-sm font-bold ${isAdmin
-                                ? 'bg-gradient-to-br from-violet-500 to-purple-600'
-                                : 'bg-gradient-to-br from-cyan-500 to-cyan-600'
-                              }`}>
-                              {getUserInitials()}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                                {session.user.email}
-                              </p>
-                              <p className="text-xs text-slate-500 dark:text-slate-400">
-                                {isAdmin ? '🛡️ Administrator' : '👤 Member'}
-                              </p>
-                            </div>
-                          </div>
+                      {isAdmin && (
+                        <div className="py-1 border-t border-line">
+                          <p className="px-4 pt-2 pb-1 text-xs font-medium text-mute">Manage the Hub</p>
+                          {ADMIN_LINKS.map(({ to, label, icon: Icon }) => (
+                            <Link key={to} to={to} className={menuItem} onClick={() => setUserDropdownOpen(false)}>
+                              <Icon className="w-4 h-4" /> {label}
+                            </Link>
+                          ))}
                         </div>
-
-                        {/* Menu items */}
-                        <div className="py-1">
-                          <Link
-                            to="/dashboard"
-                            className="flex items-center px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-colors gap-2"
-                            onClick={() => setUserDropdownOpen(false)}
-                          >
-                            <User className="w-4 h-4 text-slate-400 dark:text-slate-500" />
-                            User Dashboard
-                          </Link>
-                          <Link
-                            to="/my-borrows"
-                            className="flex items-center px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-colors gap-2"
-                            onClick={() => setUserDropdownOpen(false)}
-                          >
-                            <ClipboardList className="w-4 h-4 text-slate-400 dark:text-slate-500" />
-                            My Borrows
-                          </Link>
-                          <Link
-                            to="/settings"
-                            className="flex items-center px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-colors gap-2"
-                            onClick={() => setUserDropdownOpen(false)}
-                          >
-                            <Settings className="w-4 h-4 text-slate-400 dark:text-slate-500" />
-                            Settings
-                          </Link>
-                          {isAdmin && (
-                            <>
-                              <div className="px-4 py-2 mt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-                                <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Administrative</p>
-                              </div>
-                              <Link
-                                to="/admin"
-                                className="flex items-center px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-colors gap-2"
-                                onClick={() => setUserDropdownOpen(false)}
-                              >
-                                <Shield className="w-4 h-4 text-violet-500" />
-                                Admin Dashboard
-                              </Link>
-                              <Link
-                                to="/admin/gadgets"
-                                className="flex items-center px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-colors gap-2"
-                                onClick={() => setUserDropdownOpen(false)}
-                              >
-                                <Package className="w-4 h-4 text-slate-400 dark:text-slate-500" />
-                                Gadget Mgmt
-                              </Link>
-                              <Link
-                                to="/admin/seats"
-                                className="flex items-center px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-colors gap-2"
-                                onClick={() => setUserDropdownOpen(false)}
-                              >
-                                <Armchair className="w-4 h-4 text-slate-400 dark:text-slate-500" />
-                                Seat Mgmt
-                              </Link>
-                            </>
-                          )}
-                        </div>
-
-                        {/* Logout */}
-                        <div className="border-t border-slate-200/60 dark:border-slate-700/60 pt-1">
-                          <button
-                            id="logout-button"
-                            onClick={handleLogout}
-                            className="flex items-center w-full px-4 py-2.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                          >
-                            <LogOut className="w-4 h-4 mr-3" />
-                            Sign Out
-                          </button>
-                        </div>
+                      )}
+                      <div className="border-t border-line pt-1">
+                        <button id="logout-button" onClick={handleLogout} className="flex items-center gap-3 w-full px-4 py-2.5 text-sm text-hub-red hover:bg-tint transition-colors">
+                          <LogOut className="w-4 h-4" /> Sign out
+                        </button>
                       </div>
-                    )}
-                  </div>
-                </>
-              ) : null}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
 
-              {/* Mobile menu button */}
-              <button
-                id="mobile-menu-button"
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="lg:hidden inline-flex items-center justify-center p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-500"
-                aria-expanded={mobileMenuOpen}
-              >
-                <span className="sr-only">Open main menu</span>
-                {mobileMenuOpen ? (
-                  <X className="h-6 w-6" />
-                ) : (
-                  <Menu className="h-6 w-6" />
-                )}
-              </button>
-            </div>
+            {/* Mobile menu button */}
+            <button
+              id="mobile-menu-button"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className={`lg:hidden ${iconButton}`}
+              aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            </button>
           </div>
         </div>
 
         {/* Mobile menu */}
         {mobileMenuOpen && (
-          <div className="lg:hidden mt-4 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md border border-slate-200/60 dark:border-slate-700/60 rounded-2xl shadow-xl overflow-hidden">
-            <div className="px-4 py-3 space-y-1">
-              <Link to="/" className={mobileNavLinkClass('/')}>
-                <Home className="w-4 h-4 mr-3" />
-                Home
-              </Link>
-              <Link to="/book" className={mobileNavLinkClass('/book')}>
-                <Calendar className="w-4 h-4 mr-3" />
-                Book
-              </Link>
-              <Link to="/calendar" className={mobileNavLinkClass('/calendar')}>
-                <Calendar className="w-4 h-4 mr-3" />
-                Calendar
-              </Link>
-              <Link to="/opportunities" className={mobileNavLinkClass('/opportunities')}>
-                <Briefcase className="w-4 h-4 mr-3" />
-                Opportunities
-              </Link>
-              <Link to="/gadgets" className={mobileNavLinkClass('/gadgets')}>
-                <Package className="w-4 h-4 mr-3" />
-                Gadgets
-              </Link>
-              <Link to="/about" className={mobileNavLinkClass('/about')}>
-                <Info className="w-4 h-4 mr-3" />
-                About
-              </Link>
-            </div>
-
-            {/* Mobile: Find Booking is the main call-to-action (no public
-                accounts); staff sign in from the footer. */}
-            <div className="px-4 pt-3 border-t border-slate-800/60 space-y-2">
+          <div className="lg:hidden mt-2 rounded-[28px] border border-line bg-canvas p-3 shadow-xl shadow-black/5 animate-in fade-in slide-in-from-top-1">
+            {NAV_LINKS.map(({ to, label, icon: Icon }) => (
               <Link
-                to="/booking-lookup"
-                className="flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold uppercase tracking-wider rounded-full transition-all duration-300 shadow-[0_0_15px_rgba(34,211,238,0.45)] hover:shadow-[0_0_25px_rgba(34,211,238,0.65)]"
+                key={to}
+                to={to}
+                aria-current={isActive(to) ? 'page' : undefined}
+                className={`flex items-center gap-3 rounded-2xl px-4 py-3 transition-colors ${isActive(to) ? 'bg-tint font-medium text-ink' : 'text-mute hover:bg-tint hover:text-ink'}`}
               >
-                <Search className="w-3.5 h-3.5" />
-                Find Booking
+                <Icon className="w-5 h-5" /> {label}
               </Link>
-            </div>
-
-            {/* Mobile logout */}
+            ))}
+            <Link to="/booking-lookup" className={`mt-2 flex h-12 ${findBooking}`}>
+              <Search className="w-4 h-4" /> Find booking
+            </Link>
             {session && (
-              <div className="px-4 pt-3 border-t border-slate-800/60">
-                <button
-                  id="mobile-logout-button"
-                  onClick={handleLogout}
-                  className="flex items-center w-full px-3 py-2.5 rounded-lg text-sm font-medium text-red-400 hover:bg-red-500/10 transition-colors"
-                >
-                  <LogOut className="w-4 h-4 mr-3" />
-                  Sign Out
-                </button>
-              </div>
+              <button
+                id="mobile-logout-button"
+                onClick={handleLogout}
+                className="mt-1 flex items-center gap-3 w-full rounded-2xl px-4 py-3 text-hub-red hover:bg-tint transition-colors"
+              >
+                <LogOut className="w-5 h-5" /> Sign out
+              </button>
             )}
           </div>
         )}
       </nav>
 
       {/* Main Content */}
-      <main className="flex-1 pt-32 md:pt-36 pb-12 transition-all duration-300">
+      <main className="flex-1 pt-24 md:pt-28 pb-12">
         {children}
       </main>
 

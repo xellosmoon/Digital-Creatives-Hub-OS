@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
+import PageHeader from '../components/shared/PageHeader';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { addDays, format, parseISO } from 'date-fns';
-import confetti from 'canvas-confetti';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft, ArrowRight, Check, Loader2, Minus, Monitor, Plus, Send, Trash2, Users,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getErrorMessage } from '../lib/getErrorMessage';
+import { burstConfetti } from '../lib/confetti';
 import { PCIDA_DOMAINS } from '../types/hub';
 import {
   ACCESS_META, GATHERING_KINDS, TEAM_SESSION, prettyTime, type GatheringAccess,
@@ -33,8 +34,8 @@ const DOMAIN_EMOJI: Record<string, string> = {
   Design: '✏️', Publishing: '📚', Advertising: '📣', 'Cultural & Heritage': '🏛️', 'Performing Arts': '🎭', Other: '✨',
 };
 
-const field = 'w-full rounded-2xl border-2 border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-900 dark:text-white px-4 py-3 text-base focus:outline-none focus:border-fuchsia-500 transition-colors';
-const label = 'block text-xs font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5';
+const field = 'w-full rounded-2xl border-2 border-line bg-white dark:bg-canvas dark:text-white px-4 py-3 text-base focus:outline-none focus:border-brand-500 transition-colors';
+const label = 'block text-xs font-semibold uppercase tracking-wider text-mute mb-1.5';
 
 export default function BookGathering(): JSX.Element {
   const [params] = useSearchParams();
@@ -142,7 +143,7 @@ export default function BookGathering(): JSX.Element {
         status: data.status,
         facebook_page: data.facebook_page,
       });
-      confetti({ particleCount: 140, spread: 80, origin: { y: 0.6 } });
+      burstConfetti();
     } catch (err) {
       toast.error(getErrorMessage(err, 'Could not send your request. Check your connection and try again.'));
     } finally {
@@ -152,16 +153,16 @@ export default function BookGathering(): JSX.Element {
 
   if (ticket) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-violet-50 via-white to-amber-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 flex items-center justify-center px-4 py-10">
+      <div className="min-h-screen bg-canvas flex items-center justify-center px-4 py-10">
         <style>{BOOK_CSS}</style>
         <div className="w-full max-w-md space-y-4">
           <div className="bk-rise text-center">
             <p className="text-5xl mb-2" aria-hidden="true">{meta.emoji}</p>
-            <h1 className="text-3xl font-black bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 bg-clip-text text-transparent">Request sent!</h1>
-            <p className="mt-1 text-gray-500 dark:text-gray-400">We&apos;ll review it and let you know. Keep your reference handy.</p>
+            <h1 className="text-3xl font-semibold text-ink">Request sent!</h1>
+            <p className="mt-1 text-mute">We&apos;ll review it and let you know. Keep your reference handy.</p>
           </div>
           <EventProposalTicket proposal={ticket} />
-          <Link to="/book" className="block w-full text-center px-6 py-3 rounded-2xl text-sm font-extrabold text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 shadow-lg">
+          <Link to="/book" className="block w-full text-center px-6 py-3 rounded-2xl text-sm font-semibold text-white bg-brand-600 shadow-lg">
             Book something else
           </Link>
         </div>
@@ -170,7 +171,7 @@ export default function BookGathering(): JSX.Element {
   }
 
   const choiceCls = (on: boolean): string =>
-    `relative rounded-3xl border-2 p-5 text-left transition-all duration-300 ${on ? 'border-fuchsia-500 bg-fuchsia-50 dark:bg-fuchsia-500/15 shadow-lg scale-[1.02]' : 'border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-fuchsia-300 hover:-translate-y-0.5'}`;
+    `relative rounded-3xl border-2 p-5 text-left transition-all duration-300 ${on ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/15 shadow-lg scale-[1.02]' : 'border-line bg-white dark:bg-canvas hover:border-brand-300 hover:-translate-y-0.5'}`;
 
   return (
     <>
@@ -178,34 +179,25 @@ export default function BookGathering(): JSX.Element {
         <title>{isTeam ? 'Book a team session' : 'Plan a gathering'} - Digital Creatives Hub Iligan</title>
       </Helmet>
       <style>{BOOK_CSS}</style>
-      <div className="min-h-screen bg-gradient-to-b from-violet-50 via-white to-amber-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900">
-        <header className={`relative overflow-hidden bg-gradient-to-br ${meta.gradient} text-white transition-colors duration-500`}>
-          <span className="absolute -right-6 -bottom-10 text-[10rem] opacity-20 bk-float" aria-hidden="true">{kindMeta?.emoji ?? meta.emoji}</span>
-          <div className="relative max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-24">
-            <Link to="/book" className="inline-flex items-center gap-1.5 text-sm font-bold text-white/85 hover:text-white">
-              <ArrowLeft className="h-4 w-4" /> Back
-            </Link>
-            <p className="mt-6 text-xs font-black uppercase tracking-widest text-white/80">
-              {isTeam ? 'Team session' : kind ? `${kind} · ${meta.short}` : 'New gathering'}
-            </p>
-            <h1 className="text-3xl sm:text-5xl font-black tracking-tight">
-              {isTeam ? 'Work together at the Hub' : 'Let’s plan your gathering'}
-            </h1>
-            <p className="mt-2 text-white/90 max-w-lg">
-              {isTeam ? 'Your team gets a spot, and the Hub calendar shows you’re here.' : 'Meetings count too! Every gathering goes on the Hub calendar.'}
-            </p>
-          </div>
-        </header>
+      <div className="min-h-screen bg-canvas">
+        <PageHeader
+          width="max-w-3xl"
+          title={isTeam ? 'Work together at the Hub' : 'Let’s plan your gathering'}
+          sub={isTeam ? 'Your team gets a spot, and the Hub calendar shows you’re here.' : 'Meetings count too! Every gathering goes on the Hub calendar.'}
+        />
 
-        <main className="relative max-w-3xl mx-auto px-4 sm:px-6 -mt-14 pb-20">
+        <main className="mx-auto w-full max-w-3xl px-5 pb-12 sm:px-8 xl:px-0">
+          <Link to="/book" className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-mute hover:text-ink">
+            <ArrowLeft className="h-4 w-4" /> Back to booking options
+          </Link>
           {/* Progress */}
           <div className="mb-5 flex items-center gap-1.5" aria-label={`Step ${idx + 1} of ${steps.length}`}>
             {steps.map((s, i) => (
-              <span key={s} className={`h-2 flex-1 rounded-full transition-all duration-500 ${i <= idx ? 'bg-white shadow' : 'bg-white/35'}`} />
+              <span key={s} className={`h-2 flex-1 rounded-full transition-all duration-500 ${i <= idx ? 'bg-hub-yellow' : 'bg-line'}`} />
             ))}
           </div>
 
-          <div key={step} className="bk-rise rounded-[2rem] bg-white dark:bg-slate-800 shadow-2xl shadow-fuchsia-500/10 border border-gray-100 dark:border-slate-700 p-6 sm:p-9">
+          <div key={step} className="bk-rise pt-4">
             {step === 'kind' && (
               <>
                 <StepTitle emoji="🗓️" title="What are you gathering for?" sub="Pick the closest one." />
@@ -214,9 +206,9 @@ export default function BookGathering(): JSX.Element {
                     <button key={k.value} type="button" onClick={() => { setKind(k.value); setTimeout(() => setStep('access'), 180); }}
                       className={`${choiceCls(kind === k.value)} bk-rise`} style={{ animationDelay: `${i * 50}ms` }}>
                       <span className="block text-4xl mb-2" aria-hidden="true">{k.emoji}</span>
-                      <span className="block text-lg font-black text-gray-900 dark:text-white">{k.value}</span>
-                      <span className="block text-xs text-gray-500 dark:text-gray-400">{k.hint}</span>
-                      {kind === k.value && <Check className="absolute top-4 right-4 h-5 w-5 text-fuchsia-600" />}
+                      <span className="block text-lg font-semibold text-ink">{k.value}</span>
+                      <span className="block text-xs text-mute">{k.hint}</span>
+                      {kind === k.value && <Check className="absolute top-4 right-4 h-5 w-5 text-brand-600" />}
                     </button>
                   ))}
                 </div>
@@ -232,10 +224,10 @@ export default function BookGathering(): JSX.Element {
                     const on = access === a;
                     return (
                       <button key={a} type="button" onClick={() => { setAccess(a); setTimeout(() => setStep('details'), 180); }}
-                        className={`group relative overflow-hidden rounded-3xl p-6 text-left text-white bg-gradient-to-br ${m.gradient} shadow-xl transition-all duration-300 hover:-translate-y-1 ${on ? 'ring-4 ring-offset-2 ring-fuchsia-400 dark:ring-offset-slate-800 scale-[1.02]' : 'opacity-90 hover:opacity-100'}`}>
+                        className={`group relative overflow-hidden rounded-3xl p-6 text-left text-white bg-gradient-to-br ${m.gradient} shadow-xl transition-all duration-300 hover:-translate-y-1 ${on ? 'ring-4 ring-offset-2 ring-brand-400 dark:ring-offset-slate-800 scale-[1.02]' : 'opacity-90 hover:opacity-100'}`}>
                         <span className="absolute -right-4 -bottom-6 text-8xl opacity-25 group-hover:scale-110 transition-transform" aria-hidden="true">{m.emoji}</span>
                         <span className="block text-4xl mb-2" aria-hidden="true">{m.emoji}</span>
-                        <span className="block text-2xl font-black">{m.label}</span>
+                        <span className="block text-2xl font-semibold">{m.label}</span>
                         <span className="block mt-1 text-sm text-white/90">{m.blurb}</span>
                         {on && <Check className="absolute top-4 right-4 h-6 w-6" />}
                       </button>
@@ -271,7 +263,7 @@ export default function BookGathering(): JSX.Element {
                       <div className="flex items-center gap-3">
                         <button type="button" onClick={() => setGuests((g) => Math.max(2, g - 1))} aria-label="Fewer people" className="h-12 w-12 rounded-2xl bg-gray-100 dark:bg-slate-700 flex items-center justify-center hover:bg-gray-200"><Minus className="h-5 w-5" /></button>
                         <input type="number" min={2} value={guests} onChange={(e) => setGuests(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                          className="w-24 text-center rounded-2xl border-2 border-gray-200 dark:border-slate-600 bg-white dark:bg-slate-900 dark:text-white py-2.5 text-2xl font-black focus:outline-none focus:border-fuchsia-500" aria-label="Number of people" />
+                          className="w-24 text-center rounded-2xl border-2 border-line bg-white dark:bg-canvas dark:text-white py-2.5 text-2xl font-semibold focus:outline-none focus:border-brand-500" aria-label="Number of people" />
                         <button type="button" onClick={() => setGuests((g) => g + 1)} aria-label="More people" className="h-12 w-12 rounded-2xl bg-gray-100 dark:bg-slate-700 flex items-center justify-center hover:bg-gray-200"><Plus className="h-5 w-5" /></button>
                       </div>
                       <p className="mt-1.5 text-xs text-gray-400">A guess is fine. We&apos;ll find the right spot.</p>
@@ -284,13 +276,13 @@ export default function BookGathering(): JSX.Element {
                     )}
                   </div>
                   <button type="button" onClick={() => setNeedsScreen((v) => !v)}
-                    className={`w-full flex items-center gap-4 rounded-2xl border-2 p-4 text-left transition-all ${needsScreen ? 'border-fuchsia-500 bg-fuchsia-50 dark:bg-fuchsia-500/15' : 'border-gray-200 dark:border-slate-700 hover:border-fuchsia-300'}`}>
-                    <span className={`h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0 ${needsScreen ? 'bg-gradient-to-br from-fuchsia-500 to-violet-600 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-500'}`}><Monitor className="h-6 w-6" /></span>
+                    className={`w-full flex items-center gap-4 rounded-2xl border-2 p-4 text-left transition-all ${needsScreen ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/15' : 'border-line hover:border-brand-300'}`}>
+                    <span className={`h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0 ${needsScreen ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-slate-700 text-gray-500'}`}><Monitor className="h-6 w-6" /></span>
                     <span className="flex-1">
-                      <span className="block font-extrabold text-gray-900 dark:text-white">We need the big screen</span>
-                      <span className="block text-sm text-gray-500 dark:text-gray-400">For slides, a video call or a demo on the Huawei IdeaHub.</span>
+                      <span className="block font-semibold text-ink">We need the big screen</span>
+                      <span className="block text-sm text-mute">For slides, a video call or a demo on the Huawei IdeaHub.</span>
                     </span>
-                    <span className={`h-7 w-12 rounded-full p-1 transition-colors ${needsScreen ? 'bg-fuchsia-500' : 'bg-gray-300 dark:bg-slate-600'}`}>
+                    <span className={`h-7 w-12 rounded-full p-1 transition-colors ${needsScreen ? 'bg-brand-500' : 'bg-gray-300 dark:bg-slate-600'}`}>
                       <span className={`block h-5 w-5 rounded-full bg-white shadow transition-transform ${needsScreen ? 'translate-x-5' : ''}`} />
                     </span>
                   </button>
@@ -307,11 +299,11 @@ export default function BookGathering(): JSX.Element {
                 <StepTitle emoji="⏰" title="When?" sub={isTeam ? 'Coming more than one day? Add each day.' : 'Running over several days? Add each one.'} />
                 <div className="space-y-3">
                   {slots.map((s, i) => (
-                    <div key={i} className="bk-rise rounded-3xl border-2 border-gray-100 dark:border-slate-700 bg-gray-50/60 dark:bg-slate-900/40 p-4">
+                    <div key={i} className="bk-rise rounded-3xl border-2 border-line bg-gray-50/60 dark:bg-canvas/40 p-4">
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-black uppercase tracking-wider text-fuchsia-600">Day {i + 1}{s.date && ` · ${format(parseISO(s.date), 'EEE, MMM d')}`}</span>
+                        <span className="text-xs font-semibold uppercase tracking-wider text-brand-600">Day {i + 1}{s.date && ` · ${format(parseISO(s.date), 'EEE, MMM d')}`}</span>
                         {slots.length > 1 && (
-                          <button type="button" onClick={() => setSlots((cur) => cur.filter((_, j) => j !== i))} aria-label={`Remove day ${i + 1}`} className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                          <button type="button" onClick={() => setSlots((cur) => cur.filter((_, j) => j !== i))} aria-label={`Remove day ${i + 1}`} className="p-1.5 rounded-lg text-gray-400 hover:text-flame-600 hover:bg-flame-50"><Trash2 className="h-4 w-4" /></button>
                         )}
                       </div>
                       <div className="grid sm:grid-cols-3 gap-3">
@@ -326,7 +318,7 @@ export default function BookGathering(): JSX.Element {
                         </label>
                       </div>
                       {s.start && s.end && s.end > s.start && (
-                        <p className="mt-2 text-sm font-semibold text-gray-500 dark:text-gray-400">{prettyTime(s.start)} – {prettyTime(s.end)}</p>
+                        <p className="mt-2 text-sm font-semibold text-mute">{prettyTime(s.start)} – {prettyTime(s.end)}</p>
                       )}
                     </div>
                   ))}
@@ -335,7 +327,7 @@ export default function BookGathering(): JSX.Element {
                     const next = last?.date ? format(addDays(parseISO(last.date), 1), 'yyyy-MM-dd') : minDate;
                     return [...cur, { date: next, start: last?.start ?? '09:00', end: last?.end ?? '17:00' }];
                   })}
-                    className="w-full py-3 rounded-2xl border-2 border-dashed border-gray-300 dark:border-slate-600 text-sm font-bold text-gray-500 hover:text-fuchsia-600 hover:border-fuchsia-400 inline-flex items-center justify-center gap-2">
+                    className="w-full py-3 rounded-2xl border-2 border-dashed border-line text-sm font-semibold text-gray-500 hover:text-brand-600 hover:border-brand-400 inline-flex items-center justify-center gap-2">
                     <Plus className="h-4 w-4" /> Add another day
                   </button>
                 </div>
@@ -380,8 +372,8 @@ export default function BookGathering(): JSX.Element {
                       <button key={d} type="button" onClick={() => setDomains((cur) => (on ? cur.filter((x) => x !== d) : [...cur, d]))}
                         className={`${choiceCls(on)} bk-rise !p-4`} style={{ animationDelay: `${i * 35}ms` }}>
                         <span className="block text-2xl mb-1" aria-hidden="true">{DOMAIN_EMOJI[d] ?? '✨'}</span>
-                        <span className="block text-sm font-extrabold text-gray-900 dark:text-white">{d}</span>
-                        {on && <Check className="absolute top-3 right-3 h-4 w-4 text-fuchsia-600" />}
+                        <span className="block text-sm font-semibold text-ink">{d}</span>
+                        {on && <Check className="absolute top-3 right-3 h-4 w-4 text-brand-600" />}
                       </button>
                     );
                   })}
@@ -394,9 +386,9 @@ export default function BookGathering(): JSX.Element {
                 <StepTitle emoji="🔎" title="Look good?" sub="Staff will review it and pick the best spot in the Hub." />
                 <div className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${meta.gradient} p-6 text-white shadow-xl`}>
                   <span className="absolute -right-4 -bottom-8 text-9xl opacity-20" aria-hidden="true">{kindMeta?.emoji ?? meta.emoji}</span>
-                  <span className="relative inline-flex px-2.5 py-1 rounded-full bg-white/20 text-[11px] font-black uppercase tracking-wider">{meta.emoji} {meta.label}{kind && kind !== TEAM_SESSION ? ` · ${kind}` : ''}</span>
-                  <h2 className="relative mt-3 text-2xl sm:text-3xl font-black leading-tight">{shownTitle}</h2>
-                  {organization.trim() && <p className="relative font-bold text-white/90">{organization.trim()}</p>}
+                  <span className="relative inline-flex px-2.5 py-1 rounded-full bg-white/20 text-[11px] font-semibold uppercase tracking-wider">{meta.emoji} {meta.label}{kind && kind !== TEAM_SESSION ? ` · ${kind}` : ''}</span>
+                  <h2 className="relative mt-3 text-2xl sm:text-3xl font-semibold leading-tight">{shownTitle}</h2>
+                  {organization.trim() && <p className="relative font-semibold text-white/90">{organization.trim()}</p>}
                   <ul className="relative mt-4 space-y-1 text-sm font-semibold">
                     {slots.map((s, i) => (
                       <li key={i}>📅 {format(parseISO(s.date), 'EEE, MMM d, yyyy')} · {prettyTime(s.start)} – {prettyTime(s.end)}</li>
@@ -417,18 +409,18 @@ export default function BookGathering(): JSX.Element {
             {/* Nav */}
             <div className="mt-8 flex items-center justify-between gap-3">
               {idx > 0 ? (
-                <button type="button" onClick={() => go(-1)} className="inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl text-sm font-bold text-gray-500 hover:text-gray-800 dark:hover:text-white">
+                <button type="button" onClick={() => go(-1)} className="inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl text-sm font-semibold text-gray-500 hover:text-gray-800 dark:hover:text-white">
                   <ArrowLeft className="h-4 w-4" /> Back
                 </button>
               ) : <span />}
               {step === 'review' ? (
                 <button type="button" onClick={submit} disabled={submitting}
-                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl text-base font-black text-white bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 shadow-xl shadow-fuchsia-500/30 hover:brightness-110 active:scale-95 transition-all disabled:opacity-60">
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl text-base font-semibold text-white bg-brand-600 shadow-xl shadow-black/5 hover:brightness-110 active:scale-95 transition-all disabled:opacity-60">
                   {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />} Send request
                 </button>
               ) : step !== 'kind' && step !== 'access' ? (
                 <button type="button" onClick={() => go(1)}
-                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl text-base font-black text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 shadow-lg hover:brightness-110 active:scale-95 transition-all">
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl text-base font-semibold text-white bg-brand-600 shadow-lg hover:brightness-110 active:scale-95 transition-all">
                   Next <ArrowRight className="h-5 w-5" />
                 </button>
               ) : <span />}
@@ -444,8 +436,8 @@ function StepTitle({ emoji, title, sub }: { emoji: string; title: string; sub: s
   return (
     <div className="mb-6">
       <span className="bk-pop text-4xl" aria-hidden="true">{emoji}</span>
-      <h2 className="mt-1 text-2xl sm:text-3xl font-black tracking-tight bg-gradient-to-r from-violet-700 via-fuchsia-600 to-orange-500 dark:from-violet-300 dark:via-fuchsia-300 dark:to-orange-300 bg-clip-text text-transparent">{title}</h2>
-      <p className="text-gray-500 dark:text-gray-400">{sub}</p>
+      <h2 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-ink">{title}</h2>
+      <p className="text-mute">{sub}</p>
     </div>
   );
 }
@@ -453,8 +445,8 @@ function StepTitle({ emoji, title, sub }: { emoji: string; title: string; sub: s
 function Row({ k, v, wide }: { k: string; v: string; wide?: boolean }): JSX.Element {
   return (
     <div className={wide ? 'sm:col-span-2' : ''}>
-      <dt className="text-xs font-black uppercase tracking-wider text-gray-400">{k}</dt>
-      <dd className="font-semibold text-gray-800 dark:text-gray-100 break-words">{v}</dd>
+      <dt className="text-xs font-semibold uppercase tracking-wider text-gray-400">{k}</dt>
+      <dd className="font-semibold text-ink break-words">{v}</dd>
     </div>
   );
 }

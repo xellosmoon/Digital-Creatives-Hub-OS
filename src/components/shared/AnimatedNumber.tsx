@@ -49,7 +49,7 @@ export default function AnimatedNumber({ value, className, suffix = '' }: Animat
 
   return (
     <span ref={ref} className={className}>
-      {display}{suffix}
+      {display.toLocaleString()}{suffix}
     </span>
   );
 }

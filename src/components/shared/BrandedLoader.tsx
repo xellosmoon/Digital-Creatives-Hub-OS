@@ -1,36 +1,37 @@
-import { Sparkles } from 'lucide-react';
+import LogoShape from '../brand/LogoShape';
+import type { BrandColor, ShapeName } from '../brand/shapes';
 
 interface BrandedLoaderProps {
   size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
 
+const SIZE_CLASSES: Record<NonNullable<BrandedLoaderProps['size']>, string> = {
+  sm: 'w-6 h-6',
+  md: 'w-12 h-12',
+  lg: 'w-16 h-16',
+};
+
+const FRAMES: Array<{ shape: ShapeName; a: BrandColor; b: BrandColor }> = [
+  { shape: 'ring', a: 'yellow', b: 'yellow' },
+  { shape: 'star', a: 'blue', b: 'blue' },
+  { shape: 'bowl', a: 'red', b: 'yellow' },
+  { shape: 'petal', a: 'blue', b: 'yellow' },
+];
+
+/** The site's loading animation: the four logo shapes spin into one another. */
 export default function BrandedLoader({ size = 'md', className = '' }: BrandedLoaderProps): JSX.Element {
-  const sizeClasses = {
-    sm: 'h-8 w-8',
-    md: 'h-12 w-12',
-    lg: 'h-16 w-16',
-  };
-
-  const iconSize = {
-    sm: 'h-4 w-4',
-    md: 'h-6 w-6',
-    lg: 'h-8 w-8',
-  };
-
   return (
-    <div className={`flex items-center justify-center ${className}`}>
-      <div className={`relative ${sizeClasses[size]}`}>
-        {/* Outer ring */}
-        <div className={`absolute inset-0 rounded-full border-4 border-violet-200 dark:border-violet-800`}>
-          <div className={`absolute inset-0 rounded-full border-4 border-transparent border-t-violet-500 dark:border-t-violet-400 animate-spin`} />
-        </div>
-        
-        {/* Center icon */}
-        <div className="absolute inset-0 flex items-center justify-center">
-          <Sparkles className={`${iconSize[size]} text-violet-500 dark:text-violet-400 animate-pulse`} />
-        </div>
-      </div>
+    <div className={`relative ${SIZE_CLASSES[size]} ${className}`} role="status" aria-label="Loading">
+      {FRAMES.map((f, i) => (
+        <LogoShape
+          key={f.shape}
+          {...f}
+          className="shape-load absolute inset-0 h-full w-full"
+          // Negative delays start mid-loop, so a shape shows straight away.
+          style={{ animationDelay: `${i * 0.6 - 2.2}s` }}
+        />
+      ))}
     </div>
   );
 }

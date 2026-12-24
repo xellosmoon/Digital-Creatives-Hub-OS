@@ -28,7 +28,7 @@ const GUEST_CANCELLABLE = ['pending_review', 'under_review'];
 
 const STATUS_STYLE: Record<string, { label: string; icon: typeof CheckCircle; classes: string }> = {
   pending_review: { label: 'Pending Review', icon: Hourglass, classes: 'bg-amber-100 text-amber-700 border-amber-300' },
-  under_review: { label: 'Being Reviewed by Admin', icon: Eye, classes: 'bg-indigo-100 text-indigo-700 border-indigo-300' },
+  under_review: { label: 'Being Reviewed by Admin', icon: Eye, classes: 'bg-brand-100 text-brand-700 border-brand-300' },
   approved: { label: 'Approved', icon: CheckCircle, classes: 'bg-emerald-100 text-emerald-700 border-emerald-300' },
   rejected: { label: 'Rejected', icon: XCircle, classes: 'bg-red-100 text-red-700 border-red-300' },
   cancelled: { label: 'Cancelled', icon: XCircle, classes: 'bg-gray-100 text-gray-600 border-gray-300' },
@@ -88,17 +88,17 @@ export default function EventProposalTicket({ proposal }: { proposal: EventPropo
   return (
     <div className="rounded-3xl border-2 border-dashed border-amber-300 bg-white shadow-xl overflow-hidden">
       {/* Header */}
-      <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white px-6 py-5 text-center">
-        <p className="text-[11px] uppercase tracking-widest text-amber-100 font-bold">Digital Creatives Hub</p>
-        <p className="text-lg font-extrabold">Event Proposal Ticket</p>
+      <div className="bg-orange-500 text-white px-6 py-5 text-center">
+        <p className="text-[11px] uppercase tracking-widest text-amber-100 font-semibold">Digital Creatives Hub</p>
+        <p className="text-lg font-semibold">Event Proposal Ticket</p>
       </div>
 
       <div className="p-6 space-y-5">
         {/* Reference + status */}
         <div className="text-center">
           <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-1">Proposal Reference</p>
-          <p className="text-3xl font-mono font-extrabold text-gray-900 tracking-wider">{proposal.proposal_reference}</p>
-          <span className={`inline-flex items-center gap-1.5 mt-3 px-3 py-1 rounded-full text-xs font-bold border-2 ${statusInfo.classes}`}>
+          <p className="text-3xl font-mono font-semibold text-gray-900 tracking-wider">{proposal.proposal_reference}</p>
+          <span className={`inline-flex items-center gap-1.5 mt-3 px-3 py-1 rounded-full text-xs font-semibold border-2 ${statusInfo.classes}`}>
             <StatusIcon className="h-3.5 w-3.5" />
             {statusInfo.label}
           </span>
@@ -140,7 +140,7 @@ export default function EventProposalTicket({ proposal }: { proposal: EventPropo
 
         {rescheduled && (
           <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-sm">
-            <p className="font-bold text-amber-900">Schedule updated</p>
+            <p className="font-semibold text-amber-900">Schedule updated</p>
             <p className="text-amber-800 text-xs mt-0.5">The Hub adjusted your event. The schedule above is the current one.</p>
             <div className="mt-1.5 space-y-0.5">
               {cleanDates(proposal.event_dates).map((d, i) => (
@@ -152,14 +152,14 @@ export default function EventProposalTicket({ proposal }: { proposal: EventPropo
 
         {eventWasCancelled && (
           <div className="rounded-2xl border-2 border-red-200 bg-red-50 px-4 py-3 text-sm">
-            <p className="font-bold text-red-900">This event has been cancelled</p>
+            <p className="font-semibold text-red-900">This event has been cancelled</p>
             <p className="text-red-800 text-xs mt-0.5">It's no longer on the calendar. Please contact the Hub if you have questions.</p>
           </div>
         )}
 
         {isClosed ? (
           <div className={`rounded-2xl border-2 px-4 py-3 text-sm ${status === 'rejected' ? 'border-red-200 bg-red-50' : 'border-gray-200 bg-gray-50'}`}>
-            <p className="font-bold text-gray-900">
+            <p className="font-semibold text-gray-900">
               {status === 'cancelled'
                 ? decision.status_changed_by === 'admin' ? 'Cancelled by the Hub' : 'You cancelled this proposal'
                 : "Sorry — we couldn't take this proposal forward"}

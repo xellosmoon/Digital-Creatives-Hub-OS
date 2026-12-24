@@ -1,4 +1,9 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /settings
+Disallow: /my-borrows
+Disallow: /test-dashboard
 
-Sitemap: https://digitalcreativeshub.com/sitemap.xml
+Sitemap: https://hubos.netlify.app/sitemap.xml

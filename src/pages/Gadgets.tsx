@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import PageHeader from '../components/shared/PageHeader';
+import { MORE_LINK } from '../components/home/Section';
 import { Helmet } from 'react-helmet-async';
 import { Search, MousePointerClick, CalendarClock, Ticket } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -68,77 +70,44 @@ export default function Gadgets(): JSX.Element {
   const hasLive = assets.some((a) => a.freeNow !== undefined);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-fuchsia-50/60 via-gray-50 to-gray-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900">
+    <div className="min-h-screen bg-canvas">
       <Helmet>
         <title>Gadgets & Gear | Digital Creatives Hub Iligan</title>
         <meta name="description" content="Borrow cameras, drawing tablets, high-performance PCs and more at the Digital Creatives Hub Iligan." />
       </Helmet>
       <style>{GADGETS_CSS}</style>
 
-      {/* Hero */}
-      <section className="g-hero relative overflow-hidden text-white">
-        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-          {['📸', '🎨', '💻', '🎬', '🚁', '📱', '🎥', '🖥️'].map((e, i) => (
-            <span
-              key={e}
-              className="g-float absolute text-4xl sm:text-5xl opacity-25"
-              style={{ left: `${(i * 13 + 4) % 94}%`, top: `${(i * 29 + 12) % 80}%`, animationDelay: `${i * -1.3}s` }}
-            >
-              {e}
-            </span>
-          ))}
+      <PageHeader title={<>Borrow pro gear.<br />Make something great.</>} sub="Cameras, drawing tablets, high-performance PCs and more. Pick a time, get a ticket, and grab it at the Hub desk.">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          {hasLive && (
+            <p className="inline-flex items-center gap-2.5 font-medium text-ink">
+              <span className="h-2.5 w-2.5 rounded-full bg-hub-yellow" />
+              <span><span key={freeNow} className="tabular-nums g-pop">{freeNow}</span> gadgets free right now</span>
+            </p>
+          )}
+          <Link to="/booking-lookup" className={`inline-flex items-center gap-2 ${MORE_LINK}`}>
+            <Search className="h-4 w-4" /> Track my request
+          </Link>
         </div>
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-          <p className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur px-3 py-1 text-xs font-bold uppercase tracking-widest ring-1 ring-white/30">
-            Gadgets &amp; Gear
-          </p>
-          <h1 className="mt-4 text-4xl sm:text-6xl font-black tracking-tight leading-[1.05]">
-            Borrow pro gear.<br />
-            <span className="bg-gradient-to-r from-amber-200 via-white to-pink-200 bg-clip-text text-transparent">Make something great.</span>
-          </h1>
-          <p className="mt-4 max-w-xl text-white/85 text-base sm:text-lg">
-            Cameras, drawing tablets, high-performance PCs and more. Pick a time, get a ticket, and grab it at the Hub desk.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            {hasLive && (
-              <span className="inline-flex items-center gap-2.5 rounded-full bg-white text-emerald-700 px-5 py-2.5 font-extrabold shadow-xl shadow-black/10">
-                <span className="relative flex h-3 w-3">
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping motion-reduce:animate-none" />
-                  <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
-                </span>
-                <span key={freeNow} className="tabular-nums g-pop">{freeNow}</span> gadgets free right now
-              </span>
-            )}
-            <Link
-              to="/booking-lookup"
-              className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur px-5 py-2.5 font-bold ring-1 ring-white/40 transition-colors"
-            >
-              <Search className="h-4 w-4" /> Track my request
-            </Link>
-          </div>
-        </div>
-      </section>
+      </PageHeader>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative">
+      <div className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 xl:px-0">
         {/* How it works */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-10">
+        <ol className="mb-14 grid grid-cols-1 gap-x-10 gap-y-5 border-y border-line py-7 sm:grid-cols-3">
           {[
-            { icon: MousePointerClick, title: 'Pick your gear', text: 'Choose one or more gadgets below', grad: 'from-violet-500 to-fuchsia-500' },
-            { icon: CalendarClock, title: 'Choose a time', text: 'Right now, or book ahead', grad: 'from-fuchsia-500 to-pink-500' },
-            { icon: Ticket, title: 'Show your ticket', text: 'Pick it up at the Hub desk', grad: 'from-pink-500 to-orange-400' },
-          ].map((s, i) => (
-            <div key={s.title} className="g-rise flex items-center gap-3 rounded-2xl bg-white dark:bg-slate-800 p-4 shadow-lg shadow-fuchsia-500/5 border border-gray-100 dark:border-slate-700" style={{ animationDelay: `${i * 90}ms` }}>
-              <span className={`h-11 w-11 rounded-2xl bg-gradient-to-br ${s.grad} text-white flex items-center justify-center shadow-md flex-shrink-0`}>
-                <s.icon className="h-5 w-5" />
-              </span>
+            { icon: MousePointerClick, title: 'Pick your gear', text: 'Choose one or more gadgets below' },
+            { icon: CalendarClock, title: 'Choose a time', text: 'Right now, or book ahead' },
+            { icon: Ticket, title: 'Show your ticket', text: 'Pick it up at the Hub desk' },
+          ].map((s) => (
+            <li key={s.title} className="flex items-start gap-3.5">
+              <s.icon className="mt-0.5 h-6 w-6 shrink-0 text-hub-blue" strokeWidth={1.75} aria-hidden="true" />
               <div>
-                <p className="text-xs font-black text-fuchsia-500">STEP {i + 1}</p>
-                <p className="font-extrabold text-gray-900 dark:text-white leading-tight">{s.title}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">{s.text}</p>
+                <p className="font-semibold leading-tight text-ink">{s.title}</p>
+                <p className="mt-0.5 text-sm text-mute">{s.text}</p>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
 
         <div className="pb-16">
           <GadgetGrid
@@ -166,19 +135,11 @@ export default function Gadgets(): JSX.Element {
 }
 
 const GADGETS_CSS = `
-.g-hero {
-  background: linear-gradient(120deg, #7c3aed, #c026d3, #db2777, #f97316, #7c3aed);
-  background-size: 300% 300%;
-  animation: g-bg 20s ease infinite;
-}
-@keyframes g-bg { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
-.g-float { animation: g-float 11s ease-in-out infinite; }
-@keyframes g-float { 0%,100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-18px) rotate(6deg); } }
 .g-rise { animation: g-rise .5s cubic-bezier(.2,.9,.3,1.15) backwards; }
 @keyframes g-rise { from { opacity: 0; transform: translateY(18px) scale(.98); } to { opacity: 1; transform: none; } }
 .g-pop { display: inline-block; animation: g-pop .45s cubic-bezier(.2,.9,.3,1.6) backwards; }
 @keyframes g-pop { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .g-hero, .g-float, .g-rise, .g-pop { animation: none !important; }
+  .g-rise, .g-pop { animation: none !important; }
 }
 `;

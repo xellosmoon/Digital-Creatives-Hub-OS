@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import BrandedLoader from '../components/shared/BrandedLoader';
 import { TrendingUp, Calendar, DollarSign, Clock, Download, Trash, Users, Building2, Briefcase, Package, ArrowLeft, BarChart3, AlertTriangle, UserCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
@@ -699,19 +700,19 @@ export default function Analytics(): JSX.Element {
 
   const kpiTiles: { label: string; value: string | number; icon: typeof Calendar; badge: string }[] = [
     { label: 'Total Bookings', value: analytics.totalBookings, icon: Calendar, badge: 'bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400' },
-    { label: 'Active Now', value: analytics.activeCheckins, icon: UserCheck, badge: 'bg-teal-100 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400' },
-    { label: 'Avg. Duration', value: `${analytics.averageBookingDuration.toFixed(1)}h`, icon: Clock, badge: 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' },
-    { label: 'Total Events', value: analytics.totalEvents, icon: Calendar, badge: 'bg-purple-100 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400' },
+    { label: 'Active Now', value: analytics.activeCheckins, icon: UserCheck, badge: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400' },
+    { label: 'Avg. Duration', value: `${analytics.averageBookingDuration.toFixed(1)}h`, icon: Clock, badge: 'bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400' },
+    { label: 'Total Events', value: analytics.totalEvents, icon: Calendar, badge: 'bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400' },
     {
       label: 'Approval Rate',
       value: `${analytics.totalBookings > 0 ? ((analytics.bookingsByStatus.approved / analytics.totalBookings) * 100).toFixed(0) : 0}%`,
       icon: TrendingUp,
-      badge: 'bg-fuchsia-100 text-fuchsia-600 dark:bg-fuchsia-900/30 dark:text-fuchsia-400',
+      badge: 'bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400',
     },
-    { label: 'Spaces Occupied', value: analytics.spacesOccupied, icon: Building2, badge: 'bg-cyan-100 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400' },
+    { label: 'Spaces Occupied', value: analytics.spacesOccupied, icon: Building2, badge: 'bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400' },
     { label: 'Gadgets Borrowed', value: analytics.gadgetsBorrowed, icon: Package, badge: 'bg-orange-100 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400' },
-    { label: 'Gadget Hours', value: formatHours(analytics.gadgetHours), icon: Clock, badge: 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400' },
-    { label: 'Avg. Gadget Hours', value: formatHours(analytics.avgGadgetHours), icon: Clock, badge: 'bg-violet-100 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400' },
+    { label: 'Gadget Hours', value: formatHours(analytics.gadgetHours), icon: Clock, badge: 'bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400' },
+    { label: 'Avg. Gadget Hours', value: formatHours(analytics.avgGadgetHours), icon: Clock, badge: 'bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400' },
     { label: 'Overdue Borrows', value: analytics.overdueBorrowings, icon: AlertTriangle, badge: 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400' },
   ];
 
@@ -764,42 +765,42 @@ export default function Analytics(): JSX.Element {
       {/* Header */}
       <div className="flex items-center justify-between mb-8 flex-wrap gap-4">
         <div className="flex items-center gap-3">
-          <Link to="/admin" className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300">
+          <Link to="/admin" className="text-mute hover:text-gray-600 dark:hover:text-gray-300">
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div className="h-10 w-10 rounded-lg bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
             <BarChart3 className="h-5 w-5 text-primary-600 dark:text-primary-400" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Analytics Dashboard</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Visitors, MSMEs, spaces, events and gadgets</p>
+            <h1 className="text-2xl font-semibold text-ink">Analytics Dashboard</h1>
+            <p className="text-sm text-mute">Visitors, MSMEs, spaces, events and gadgets</p>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={exportBookings}
-            className="inline-flex items-center px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
+            className="inline-flex items-center px-3 py-2 border border-line rounded-lg text-sm font-medium text-mute bg-white dark:bg-tint hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
           >
             <Download className="h-3.5 w-3.5 mr-1.5" />
             Bookings
           </button>
           <button
             onClick={exportAttendance}
-            className="inline-flex items-center px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
+            className="inline-flex items-center px-3 py-2 border border-line rounded-lg text-sm font-medium text-mute bg-white dark:bg-tint hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
           >
             <Download className="h-3.5 w-3.5 mr-1.5" />
             Attendance
           </button>
           <button
             onClick={exportEvents}
-            className="inline-flex items-center px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
+            className="inline-flex items-center px-3 py-2 border border-line rounded-lg text-sm font-medium text-mute bg-white dark:bg-tint hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
           >
             <Download className="h-3.5 w-3.5 mr-1.5" />
             Events
           </button>
           <button
             onClick={exportBorrowings}
-            className="inline-flex items-center px-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
+            className="inline-flex items-center px-3 py-2 border border-line rounded-lg text-sm font-medium text-mute bg-white dark:bg-tint hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
           >
             <Download className="h-3.5 w-3.5 mr-1.5" />
             Borrowings
@@ -807,7 +808,7 @@ export default function Analytics(): JSX.Element {
           <div className="w-px h-6 bg-gray-200 dark:bg-slate-700 mx-1" />
           <button
             onClick={() => setShowDeleteModal(true)}
-            className="inline-flex items-center px-3 py-2 border border-red-200 dark:border-red-800 rounded-lg text-sm font-medium text-red-600 dark:text-red-400 bg-white dark:bg-slate-800 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
+            className="inline-flex items-center px-3 py-2 border border-red-200 dark:border-red-800 rounded-lg text-sm font-medium text-red-600 dark:text-red-400 bg-white dark:bg-tint hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors"
           >
             <Trash className="h-3.5 w-3.5 mr-1.5" />
             Clear Data
@@ -822,14 +823,14 @@ export default function Analytics(): JSX.Element {
       <div className="flex items-center gap-3 mb-5">
         <span className="text-3xl" aria-hidden="true">🧰</span>
         <div>
-          <h2 className="text-lg font-extrabold text-gray-900 dark:text-white">Spaces, gadgets and events</h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{period.label} · bookings by request date, gadgets by borrow date</p>
+          <h2 className="text-lg font-semibold text-ink">Spaces, gadgets and events</h2>
+          <p className="text-xs text-mute">{period.label} · bookings by request date, gadgets by borrow date</p>
         </div>
       </div>
 
       {loading ? (
         <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500"></div>
+          <BrandedLoader />
         </div>
       ) : (
         <>
@@ -861,7 +862,7 @@ export default function Analytics(): JSX.Element {
                     colorClass={
                       status === 'approved' ? 'bg-green-500' :
                       status === 'pending' ? 'bg-yellow-500' :
-                      status === 'under_review' ? 'bg-indigo-500' :
+                      status === 'under_review' ? 'bg-brand-500' :
                       status === 'rejected' ? 'bg-red-500' :
                       'bg-gray-400'
                     }
@@ -901,7 +902,7 @@ export default function Analytics(): JSX.Element {
                     count={count}
                     total={analytics.totalCheckins}
                     colorClass={
-                      status === 'active' ? 'bg-blue-500' :
+                      status === 'active' ? 'bg-brand-500' :
                       status === 'checked_out' ? 'bg-green-500' :
                       status === 'pending_entrance' ? 'bg-yellow-500' :
                       status === 'rejected' ? 'bg-red-500' :
@@ -949,10 +950,10 @@ export default function Analytics(): JSX.Element {
 
                   return (
                     <div key={i} className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-gray-600 dark:text-gray-400 w-12 text-right">{hourLabel}</span>
+                      <span className="text-xs font-medium text-mute w-12 text-right">{hourLabel}</span>
                       <div className="flex-1 bg-gray-100 dark:bg-slate-700 rounded-full h-5 relative overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-teal-500 to-teal-600 rounded-full transition-all duration-300 flex items-center justify-end pr-2"
+                          className="h-full bg-emerald-600 rounded-full transition-all duration-300 flex items-center justify-end pr-2"
                           style={{ width: `${widthPercent}%` }}
                         >
                           {checkins > 0 && (
@@ -980,7 +981,7 @@ export default function Analytics(): JSX.Element {
                     total={Object.values(analytics.borrowingsByStatus).reduce((s, c) => s + c, 0)}
                     colorClass={
                       status === 'returned' ? 'bg-green-500' :
-                      status === 'active' ? 'bg-blue-500' :
+                      status === 'active' ? 'bg-brand-500' :
                       status === 'pending' ? 'bg-yellow-500' :
                       status === 'overdue' ? 'bg-red-500' :
                       'bg-gray-400'
@@ -1082,10 +1083,10 @@ export default function Analytics(): JSX.Element {
                 
                 return (
                   <div key={i} className="flex items-center gap-2">
-                    <span className="text-xs font-medium text-gray-600 dark:text-gray-400 w-12 text-right">{hourLabel}</span>
+                    <span className="text-xs font-medium text-mute w-12 text-right">{hourLabel}</span>
                     <div className="flex-1 bg-gray-100 dark:bg-slate-700 rounded-full h-5 relative overflow-hidden">
                       <div
-                        className="h-full bg-gradient-to-r from-primary-500 to-primary-600 rounded-full transition-all duration-300 flex items-center justify-end pr-2"
+                        className="h-full bg-orange-500 rounded-full transition-all duration-300 flex items-center justify-end pr-2"
                         style={{ width: `${widthPercent}%` }}
                       >
                         {bookings > 0 && (
@@ -1104,20 +1105,20 @@ export default function Analytics(): JSX.Element {
       {/* Delete Modal */}
       {showDeleteModal && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-6 max-w-md w-full">
+          <div className="bg-white dark:bg-tint rounded-2xl shadow-xl p-6 max-w-md w-full">
             <div className="flex items-center gap-3 mb-4">
               <div className="h-10 w-10 rounded-lg bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0">
                 <Trash className="h-5 w-5 text-red-600 dark:text-red-400" />
               </div>
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Delete Analytics Data</h2>
+              <h2 className="text-lg font-semibold text-ink">Delete Analytics Data</h2>
             </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+            <p className="text-sm text-mute mb-4">
               This will delete bookings, attendance, and events data. This action cannot be undone!
             </p>
 
             <div className="space-y-4 mb-6">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label className="block text-sm font-medium text-mute mb-2">
                   Delete by Date Range
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -1125,13 +1126,13 @@ export default function Analytics(): JSX.Element {
                     type="date"
                     value={deleteStartDate}
                     onChange={(e) => setDeleteStartDate(e.target.value)}
-                    className="rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white shadow-sm focus:ring-primary-500 focus:border-primary-500 text-sm"
+                    className="rounded-md border-line dark:bg-canvas dark:text-white shadow-sm focus:ring-primary-500 focus:border-primary-500 text-sm"
                   />
                   <input
                     type="date"
                     value={deleteEndDate}
                     onChange={(e) => setDeleteEndDate(e.target.value)}
-                    className="rounded-md border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white shadow-sm focus:ring-primary-500 focus:border-primary-500 text-sm"
+                    className="rounded-md border-line dark:bg-canvas dark:text-white shadow-sm focus:ring-primary-500 focus:border-primary-500 text-sm"
                   />
                 </div>
                 <button
@@ -1143,7 +1144,7 @@ export default function Analytics(): JSX.Element {
                 </button>
               </div>
 
-              <div className="border-t dark:border-slate-700 pt-4">
+              <div className="border-t dark:border-line pt-4">
                 <button
                   onClick={() => handleDeleteData(true)}
                   disabled={deleting}
@@ -1162,7 +1163,7 @@ export default function Analytics(): JSX.Element {
                   setDeleteEndDate('');
                 }}
                 disabled={deleting}
-                className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-600 rounded-md hover:bg-gray-50 dark:hover:bg-slate-700 disabled:opacity-50"
+                className="px-4 py-2 text-sm font-medium text-mute bg-white dark:bg-tint border border-line rounded-md hover:bg-gray-50 dark:hover:bg-slate-700 disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -1191,14 +1192,14 @@ function StatTile({
   badge: string;
 }): JSX.Element {
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 px-4 py-4 hover:shadow-sm transition-shadow">
+    <div className="bg-white dark:bg-tint rounded-xl border border-line px-4 py-4 hover:shadow-sm transition-shadow">
       <div className="flex items-center gap-3">
         <div className={`h-10 w-10 rounded-lg flex items-center justify-center flex-shrink-0 ${badge}`}>
           <Icon className="h-5 w-5" />
         </div>
         <div className="min-w-0">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide truncate">{label}</p>
-          <p className="text-xl font-bold text-gray-900 dark:text-white mt-0.5 truncate">{value}</p>
+          <p className="text-xs font-medium text-mute uppercase tracking-wide truncate">{label}</p>
+          <p className="text-xl font-semibold text-ink mt-0.5 truncate">{value}</p>
         </div>
       </div>
     </div>
@@ -1229,25 +1230,25 @@ function SalesPanel({
   const total = spaceSales + gadgetSales;
   const share = (n: number): number => (total > 0 ? Math.round((n / total) * 100) : 0);
   const rows = [
-    { label: 'Space bookings', value: spaceSales, bar: 'from-cyan-400 to-blue-500' },
-    { label: 'Gadget borrowing', value: gadgetSales, bar: 'from-fuchsia-500 to-orange-400' },
+    { label: 'Space bookings', value: spaceSales, bar: 'from-brand-600 to-brand-600' },
+    { label: 'Gadget borrowing', value: gadgetSales, bar: 'from-orange-500 to-orange-500' },
   ];
 
   return (
-    <section className="mb-8 rounded-2xl overflow-hidden shadow-lg bg-gradient-to-br from-[#0C2340] via-indigo-800 to-fuchsia-700 text-white">
+    <section className="mb-8 rounded-2xl overflow-hidden shadow-lg bg-brand-800 text-white">
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 p-6">
         <div className="lg:col-span-2">
-          <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-widest font-bold text-violet-200">
+          <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-widest font-semibold text-brand-200">
             <DollarSign className="h-3.5 w-3.5" />
             {pricingOn ? 'Sales at list price' : 'Mock sales'}
           </p>
-          <p className="mt-1 text-5xl font-extrabold tracking-tight">{pesoText(total)}</p>
-          <p className="mt-2 text-xs text-violet-100 leading-relaxed">
+          <p className="mt-1 text-5xl font-semibold tracking-tight">{pesoText(total)}</p>
+          <p className="mt-2 text-xs text-brand-100 leading-relaxed">
             {pricingOn
               ? 'Bookings and gadget loans in this period, priced from the price lists.'
               : 'What this period would have earned at list prices. Nothing was charged — the Hub is in open-house mode — so this is value given, not money collected.'}
           </p>
-          <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold">
+          <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
             Actually collected: {pesoText(collected)}
           </span>
         </div>
@@ -1257,8 +1258,8 @@ function SalesPanel({
             <div key={r.label}>
               <div className="flex items-baseline justify-between text-sm">
                 <span className="font-semibold">{r.label}</span>
-                <span className="font-extrabold">
-                  {pesoText(r.value)} <span className="text-xs font-semibold text-violet-200">· {share(r.value)}%</span>
+                <span className="font-semibold">
+                  {pesoText(r.value)} <span className="text-xs font-semibold text-brand-200">· {share(r.value)}%</span>
                 </span>
               </div>
               <div className="mt-1.5 h-2.5 rounded-full bg-white/15 overflow-hidden">
@@ -1269,7 +1270,7 @@ function SalesPanel({
               </div>
             </div>
           ))}
-          <p className="text-[11px] text-violet-200">
+          <p className="text-[11px] text-brand-200">
             Counts approved, in-use and completed bookings, and gadget loans at their borrowed hours (including any time you added).
           </p>
         </div>
@@ -1288,9 +1289,9 @@ function ChartCard({
   children: React.ReactNode;
 }): JSX.Element {
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-gray-200 dark:border-slate-700 p-6">
-      <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-        <Icon className="h-4 w-4 text-gray-400 dark:text-gray-500" />
+    <div className="bg-white dark:bg-tint rounded-xl border border-line p-6">
+      <h3 className="text-sm font-semibold text-ink mb-4 flex items-center gap-2">
+        <Icon className="h-4 w-4 text-mute" />
         {title}
       </h3>
       {children}
@@ -1299,7 +1300,7 @@ function ChartCard({
 }
 
 function EmptyNote(): JSX.Element {
-  return <p className="text-sm text-gray-500 dark:text-gray-400">No data available</p>;
+  return <p className="text-sm text-mute">No data available</p>;
 }
 
 /** One row of a status-distribution chart — a thin, rounded, directly-labeled
@@ -1319,8 +1320,8 @@ function StatusBar({
   return (
     <div>
       <div className="flex justify-between text-sm mb-1">
-        <span className="capitalize text-gray-700 dark:text-gray-300">{status}</span>
-        <span className="font-medium text-gray-900 dark:text-white">{count}</span>
+        <span className="capitalize text-mute">{status}</span>
+        <span className="font-medium text-ink">{count}</span>
       </div>
       <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-2">
         <div className={`h-2 rounded-full ${colorClass} transition-all`} style={{ width: `${pct}%` }} />
@@ -1352,12 +1353,12 @@ function RankedRow({
     <div>
       <div className="flex items-center justify-between text-sm mb-1 gap-2">
         <span className="flex items-center gap-2 min-w-0">
-          <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 w-5 flex-shrink-0">#{rank}</span>
-          <span className="text-gray-700 dark:text-gray-300 truncate">{label}</span>
+          <span className="text-xs font-semibold text-mute w-5 flex-shrink-0">#{rank}</span>
+          <span className="text-mute truncate">{label}</span>
         </span>
         <span className="text-right flex-shrink-0">
-          <span className="font-medium text-gray-900 dark:text-white">{valueLabel}</span>
-          {sublabel && <span className="block text-xs text-gray-400 dark:text-gray-500">{sublabel}</span>}
+          <span className="font-medium text-ink">{valueLabel}</span>
+          {sublabel && <span className="block text-xs text-mute">{sublabel}</span>}
         </span>
       </div>
       <div className="w-full bg-gray-100 dark:bg-slate-700 rounded-full h-1.5 ml-7">

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import BrandedLoader from '../shared/BrandedLoader';
 import { format, addDays, startOfDay, addHours, isBefore, isSameDay } from 'date-fns';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -175,7 +176,7 @@ export default function TimeSlotPicker({ spaceId, onSelect, initialDate, initial
       {/* Time Slots */}
       {loading ? (
         <div className="flex justify-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
+          <BrandedLoader size="sm" />
         </div>
       ) : (
         <div className="grid grid-cols-4 gap-2">

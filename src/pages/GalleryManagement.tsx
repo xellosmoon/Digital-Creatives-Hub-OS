@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import BrandedLoader from '../components/shared/BrandedLoader';
 import { Plus, RefreshCw, ArrowLeft, Trash2, Edit2, Image as ImageIcon, Upload, X, Check, Eye, EyeOff, Smile } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -290,33 +291,33 @@ export default function GalleryManagement(): JSX.Element {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-amber-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900">
+    <div className="min-h-screen bg-canvas">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-4">
             <Link
               to="/admin"
-              className="p-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 transition-colors dark:bg-slate-800 dark:border-slate-700 dark:hover:bg-slate-700"
+              className="p-2 rounded-lg bg-white border border-line hover:bg-gray-50 transition-colors dark:bg-tint dark:hover:bg-slate-700"
             >
-              <ArrowLeft className="w-5 h-5 text-gray-600 dark:text-gray-300" />
+              <ArrowLeft className="w-5 h-5 text-mute" />
             </Link>
             <div>
-              <h1 className="text-3xl font-bold text-[#0C2340] dark:text-white">Gallery Management</h1>
-              <p className="text-gray-600 mt-1 dark:text-gray-400">Manage homepage gallery images</p>
+              <h1 className="text-3xl font-semibold text-ink">Gallery Management</h1>
+              <p className="text-mute mt-1">Manage homepage gallery images</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <button
               onClick={fetchImages}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-50 transition-colors dark:bg-slate-800 dark:border-slate-700 dark:hover:bg-slate-700 dark:text-gray-300"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-line hover:bg-gray-50 transition-colors dark:bg-tint dark:hover:bg-slate-700 dark:text-gray-300"
             >
               <RefreshCw className="w-4 h-4" />
               Refresh
             </button>
             <button
               onClick={handleCreate}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0C2340] text-white hover:bg-[#0C2340]/90 transition-colors"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-brand-800 text-white hover:bg-brand-800/90 transition-colors"
             >
               <Plus className="w-4 h-4" />
               Add Image
@@ -327,16 +328,16 @@ export default function GalleryManagement(): JSX.Element {
         {/* Images Grid */}
         {loading ? (
           <div className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0C2340] dark:border-primary-400"></div>
+            <BrandedLoader />
           </div>
         ) : images.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-2xl border border-gray-200 dark:bg-slate-800 dark:border-slate-700">
+          <div className="text-center py-12 bg-white rounded-2xl border border-line dark:bg-tint">
             <ImageIcon className="w-16 h-16 text-gray-300 mx-auto mb-4 dark:text-gray-600" />
             <h3 className="text-lg font-semibold text-gray-700 mb-2 dark:text-gray-200">No images yet</h3>
-            <p className="text-gray-500 mb-4 dark:text-gray-400">Add your first gallery image to get started</p>
+            <p className="text-mute mb-4">Add your first gallery image to get started</p>
             <button
               onClick={handleCreate}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0C2340] text-white hover:bg-[#0C2340]/90 transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-brand-800 text-white hover:bg-brand-800/90 transition-colors"
             >
               <Plus className="w-4 h-4" />
               Add First Image
@@ -347,11 +348,11 @@ export default function GalleryManagement(): JSX.Element {
             {images.map((image) => (
               <div
                 key={image.id}
-                className={`bg-white rounded-2xl border-2 overflow-hidden transition-all dark:bg-slate-800 ${
-                  image.is_active ? 'border-gray-200 shadow-md dark:border-slate-700' : 'border-gray-300 opacity-60 dark:border-slate-600'
+                className={`bg-white rounded-2xl border-2 overflow-hidden transition-all dark:bg-tint ${
+                  image.is_active ? 'border-line shadow-md' : 'border-line opacity-60'
                 }`}
               >
-                <div className="aspect-video bg-gray-100 relative dark:bg-slate-900">
+                <div className="aspect-video bg-gray-100 relative dark:bg-canvas">
                   <img
                     src={image.image_url}
                     alt={image.title}
@@ -364,13 +365,13 @@ export default function GalleryManagement(): JSX.Element {
                   )}
                 </div>
                 <div className="p-4">
-                  <h3 className="font-semibold text-gray-900 mb-1 truncate dark:text-white">{image.title}</h3>
-                  <p className="text-sm text-gray-600 mb-2 dark:text-gray-400">{image.category}</p>
+                  <h3 className="font-semibold text-ink mb-1 truncate">{image.title}</h3>
+                  <p className="text-sm text-mute mb-2">{image.category}</p>
                   <div className="flex items-center gap-2 mb-3">
                     <span className="text-xs bg-amber-100 text-amber-700 px-2 py-1 rounded-full dark:bg-amber-900/30 dark:text-amber-300">
                       {image.badge}
                     </span>
-                    <span className="text-xs text-gray-500 dark:text-gray-400">Order: {image.display_order}</span>
+                    <span className="text-xs text-mute">Order: {image.display_order}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -408,43 +409,43 @@ export default function GalleryManagement(): JSX.Element {
       {/* Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto dark:bg-slate-800">
-            <div className="p-6 border-b border-gray-200 dark:border-slate-700">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto dark:bg-tint">
+            <div className="p-6 border-b border-line">
               <div className="flex items-center justify-between">
-                <h2 className="text-xl font-bold text-[#0C2340] dark:text-white">
+                <h2 className="text-xl font-semibold text-ink">
                   {editingImage ? 'Edit Image' : 'Add New Image'}
                 </h2>
                 <button
                   onClick={() => setShowModal(false)}
                   className="p-2 rounded-lg hover:bg-gray-100 transition-colors dark:hover:bg-slate-700"
                 >
-                  <X className="w-5 h-5 text-gray-600 dark:text-gray-300" />
+                  <X className="w-5 h-5 text-mute" />
                 </button>
               </div>
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1 dark:text-gray-300">
+                <label className="block text-sm font-semibold text-mute mb-1">
                   Title *
                 </label>
                 <input
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-[#0C2340] focus:border-transparent dark:bg-slate-900 dark:border-slate-600 dark:text-white dark:placeholder-slate-400"
+                  className="w-full px-4 py-2 rounded-lg border border-line focus:ring-2 focus:ring-brand-800 focus:border-transparent dark:bg-canvas dark:text-white dark:placeholder-slate-400"
                   required
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1 dark:text-gray-300">
+                <label className="block text-sm font-semibold text-mute mb-1">
                   Category *
                 </label>
                 <select
                   value={formData.category}
                   onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-[#0C2340] focus:border-transparent dark:bg-slate-900 dark:border-slate-600 dark:text-white"
+                  className="w-full px-4 py-2 rounded-lg border border-line focus:ring-2 focus:ring-brand-800 focus:border-transparent dark:bg-canvas dark:text-white"
                   required
                 >
                   <option value="">Select category...</option>
@@ -460,7 +461,7 @@ export default function GalleryManagement(): JSX.Element {
               </div>
 
               <div className="relative">
-                <label className="block text-sm font-semibold text-gray-700 mb-1 dark:text-gray-300">
+                <label className="block text-sm font-semibold text-mute mb-1">
                   Badge Text (with emoji) *
                 </label>
                 <div className="flex gap-2">
@@ -470,7 +471,7 @@ export default function GalleryManagement(): JSX.Element {
                     value={formData.badge}
                     onChange={(e) => setFormData({ ...formData, badge: e.target.value })}
                     placeholder="e.g., ☕ Coworking Lounge"
-                    className="flex-1 px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-[#0C2340] focus:border-transparent dark:bg-slate-900 dark:border-slate-600 dark:text-white dark:placeholder-slate-400"
+                    className="flex-1 px-4 py-2 rounded-lg border border-line focus:ring-2 focus:ring-brand-800 focus:border-transparent dark:bg-canvas dark:text-white dark:placeholder-slate-400"
                     required
                   />
                   <button
@@ -479,17 +480,17 @@ export default function GalleryManagement(): JSX.Element {
                     title="Insert an emoji"
                     className={`px-3 rounded-lg border transition-colors ${
                       showEmojiPicker
-                        ? 'border-[#0C2340] bg-[#0C2340]/5 dark:bg-slate-700'
-                        : 'border-gray-300 hover:bg-gray-50 dark:border-slate-600 dark:hover:bg-slate-700'
+                        ? 'border-brand-800 bg-brand-800/5 dark:bg-slate-700'
+                        : 'border-line hover:bg-gray-50 dark:hover:bg-slate-700'
                     }`}
                   >
-                    <Smile className="w-5 h-5 text-gray-600 dark:text-gray-300" />
+                    <Smile className="w-5 h-5 text-mute" />
                   </button>
                 </div>
-                <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">Not sure how to type an emoji? Click the smiley to pick one.</p>
+                <p className="text-xs text-mute mt-1">Not sure how to type an emoji? Click the smiley to pick one.</p>
 
                 {showEmojiPicker && (
-                  <div className="absolute z-10 mt-1 right-0 w-64 p-3 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600 rounded-xl shadow-lg grid grid-cols-6 gap-1">
+                  <div className="absolute z-10 mt-1 right-0 w-64 p-3 bg-white dark:bg-tint border border-line rounded-xl shadow-lg grid grid-cols-6 gap-1">
                     {BADGE_EMOJIS.map(({ emoji, label }) => (
                       <button
                         key={emoji}
@@ -506,24 +507,24 @@ export default function GalleryManagement(): JSX.Element {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1 dark:text-gray-300">
+                <label className="block text-sm font-semibold text-mute mb-1">
                   Display Order *
                 </label>
                 <input
                   type="number"
                   value={formData.display_order}
                   onChange={(e) => setFormData({ ...formData, display_order: parseInt(e.target.value) || 0 })}
-                  className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-[#0C2340] focus:border-transparent dark:bg-slate-900 dark:border-slate-600 dark:text-white"
+                  className="w-full px-4 py-2 rounded-lg border border-line focus:ring-2 focus:ring-brand-800 focus:border-transparent dark:bg-canvas dark:text-white"
                   required
                 />
-                <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">Lower numbers appear first</p>
+                <p className="text-xs text-mute mt-1">Lower numbers appear first</p>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1 dark:text-gray-300">
+                <label className="block text-sm font-semibold text-mute mb-1">
                   Image *
                 </label>
-                <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-[#0C2340] transition-colors dark:border-slate-600 dark:hover:border-primary-400">
+                <div className="border-2 border-dashed border-line rounded-lg p-6 text-center hover:border-brand-800 transition-colors dark:hover:border-primary-400">
                   <input
                     type="file"
                     accept="image/*"
@@ -538,8 +539,8 @@ export default function GalleryManagement(): JSX.Element {
                     htmlFor="image-upload"
                     className="cursor-pointer flex flex-col items-center"
                   >
-                    <Upload className="w-8 h-8 text-gray-400 mb-2 dark:text-gray-500" />
-                    <span className="text-sm text-gray-600 dark:text-gray-400">
+                    <Upload className="w-8 h-8 text-mute mb-2" />
+                    <span className="text-sm text-mute">
                       {uploading ? 'Uploading...' : formData.image_url ? 'Click to replace image' : 'Click to upload image'}
                     </span>
                   </label>
@@ -548,7 +549,7 @@ export default function GalleryManagement(): JSX.Element {
 
               {/* Preview */}
               {formData.image_url && (
-                <div className="aspect-video bg-gray-100 rounded-lg overflow-hidden dark:bg-slate-900">
+                <div className="aspect-video bg-gray-100 rounded-lg overflow-hidden dark:bg-canvas">
                   <img
                     src={formData.image_url}
                     alt="Preview"
@@ -561,14 +562,14 @@ export default function GalleryManagement(): JSX.Element {
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="flex-1 px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors dark:border-slate-600 dark:hover:bg-slate-700 dark:text-gray-300"
+                  className="flex-1 px-4 py-2 rounded-lg border border-line hover:bg-gray-50 transition-colors dark:hover:bg-slate-700 dark:text-gray-300"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={uploading}
-                  className="flex-1 px-4 py-2 rounded-lg bg-[#0C2340] text-white hover:bg-[#0C2340]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 px-4 py-2 rounded-lg bg-brand-800 text-white hover:bg-brand-800/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {uploading ? (
                     <span className="flex items-center justify-center gap-2">

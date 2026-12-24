@@ -66,9 +66,9 @@ export default function EventProposalCard({ proposal, onApprove, onReject, onSta
   const statusBadge = (): { label: string; classes: string } => {
     switch (proposal.status) {
       case 'pending_review': return { label: 'Pending', classes: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' };
-      case 'under_review': return { label: 'Under review', classes: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300' };
+      case 'under_review': return { label: 'Under review', classes: 'bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300' };
       case 'approved': return { label: 'Approved', classes: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' };
-      case 'archived': return { label: 'Archived', classes: 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-gray-300' };
+      case 'archived': return { label: 'Archived', classes: 'bg-gray-100 text-mute dark:bg-slate-700' };
       default: return {
         label: proposal.status.charAt(0).toUpperCase() + proposal.status.slice(1),
         classes: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300',
@@ -78,24 +78,24 @@ export default function EventProposalCard({ proposal, onApprove, onReject, onSta
   const badge = statusBadge();
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 dark:bg-slate-800 dark:border-slate-700">
+    <div className="bg-white rounded-2xl shadow-sm border border-line p-6 dark:bg-tint">
       <div className="flex items-start justify-between mb-4">
         <div className="flex-1">
-          <h3 className="text-lg font-bold text-gray-900 mb-1 dark:text-white">{proposal.title}</h3>
+          <h3 className="text-lg font-semibold text-ink mb-1">{proposal.title}</h3>
           {proposal.proposal_reference && (
-            <p className="text-xs font-mono text-gray-400 dark:text-gray-500 mb-1">Ref: {proposal.proposal_reference}</p>
+            <p className="text-xs font-mono text-mute mb-1">Ref: {proposal.proposal_reference}</p>
           )}
-          <p className="text-sm text-gray-600 mb-3 line-clamp-2 dark:text-gray-400">{proposal.description}</p>
+          <p className="text-sm text-mute mb-3 line-clamp-2">{proposal.description}</p>
           <div className="flex flex-wrap gap-2 mb-3">
-            <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-xs font-bold ${ACCESS_META[accessOf(proposal)].chip}`}>
+            <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-xs font-semibold ${ACCESS_META[accessOf(proposal)].chip}`}>
               {ACCESS_META[accessOf(proposal)].emoji} {ACCESS_META[accessOf(proposal)].label}
               {proposal.gathering_type && accessOf(proposal) !== 'team' ? ` · ${proposal.gathering_type}` : ''}
             </span>
             {proposal.needs_screen && (
-              <span className="inline-flex items-center px-2 py-1 rounded-full bg-violet-100 text-violet-700 text-xs font-bold dark:bg-violet-900/30 dark:text-violet-300">🖥️ Needs the big screen</span>
+              <span className="inline-flex items-center px-2 py-1 rounded-full bg-brand-100 text-brand-700 text-xs font-semibold dark:bg-brand-900/30 dark:text-brand-300">🖥️ Needs the big screen</span>
             )}
             {proposal.gear_notes && (
-              <span className="inline-flex items-center px-2 py-1 rounded-full bg-sky-100 text-sky-700 text-xs font-medium dark:bg-sky-900/30 dark:text-sky-300">🎒 {proposal.gear_notes}</span>
+              <span className="inline-flex items-center px-2 py-1 rounded-full bg-brand-100 text-brand-700 text-xs font-medium dark:bg-brand-900/30 dark:text-brand-300">🎒 {proposal.gear_notes}</span>
             )}
             {(proposal.creative_domains ?? []).map((domain) => (
               <span key={domain} className="inline-flex items-center px-2 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-medium dark:bg-amber-900/30 dark:text-amber-300">
@@ -104,45 +104,45 @@ export default function EventProposalCard({ proposal, onApprove, onReject, onSta
             ))}
           </div>
         </div>
-        <span className={`px-3 py-1 rounded-full text-xs font-bold flex-shrink-0 ${badge.classes}`}>
+        <span className={`px-3 py-1 rounded-full text-xs font-semibold flex-shrink-0 ${badge.classes}`}>
           {badge.label}
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-4 mb-4 text-sm">
         <div>
-          <p className="text-gray-500 font-medium dark:text-gray-400">Organizer</p>
-          <p className="text-gray-900 dark:text-white">{proposal.organizer_name}</p>
+          <p className="text-mute font-medium">Organizer</p>
+          <p className="text-ink">{proposal.organizer_name}</p>
         </div>
         <div>
-          <p className="text-gray-500 font-medium dark:text-gray-400">Email</p>
-          <p className="text-gray-900 dark:text-white">{proposal.organizer_email}</p>
+          <p className="text-mute font-medium">Email</p>
+          <p className="text-ink">{proposal.organizer_email}</p>
         </div>
         <div>
-          <p className="text-gray-500 font-medium dark:text-gray-400">Phone</p>
-          <p className="text-gray-900 dark:text-white">{proposal.organizer_phone}</p>
+          <p className="text-mute font-medium">Phone</p>
+          <p className="text-ink">{proposal.organizer_phone}</p>
         </div>
         <div>
-          <p className="text-gray-500 font-medium dark:text-gray-400">Expected Guests</p>
-          <p className="text-gray-900 dark:text-white">{proposal.expected_guests || 'N/A'}</p>
+          <p className="text-mute font-medium">Expected Guests</p>
+          <p className="text-ink">{proposal.expected_guests || 'N/A'}</p>
         </div>
         {proposal.organization && (
           <div>
-            <p className="text-gray-500 font-medium dark:text-gray-400">Organization</p>
-            <p className="text-gray-900 dark:text-white">{proposal.organization}</p>
+            <p className="text-mute font-medium">Organization</p>
+            <p className="text-ink">{proposal.organization}</p>
           </div>
         )}
         {proposal.role && (
           <div>
-            <p className="text-gray-500 font-medium dark:text-gray-400">Role</p>
-            <p className="text-gray-900 dark:text-white">{proposal.role}</p>
+            <p className="text-mute font-medium">Role</p>
+            <p className="text-ink">{proposal.role}</p>
           </div>
         )}
       </div>
 
       {/* Event Dates */}
       <div className="mb-4">
-        <p className="text-gray-500 font-medium text-xs mb-2 dark:text-gray-400">Event Dates & Times</p>
+        <p className="text-mute font-medium text-xs mb-2">Event Dates & Times</p>
         <div className="space-y-1">
           {Array.isArray(proposal.event_dates) && proposal.event_dates.map((eventDate, index) => {
             if (!eventDate.date) return null;
@@ -150,7 +150,7 @@ export default function EventProposalCard({ proposal, onApprove, onReject, onSta
               const dateObj = new Date(eventDate.date);
               if (isNaN(dateObj.getTime())) return null;
               return (
-                <div key={index} className="text-xs text-gray-700 bg-gray-50 rounded px-2 py-1 dark:text-gray-300 dark:bg-slate-900">
+                <div key={index} className="text-xs text-mute bg-gray-50 rounded px-2 py-1 dark:bg-canvas">
                   {format(dateObj, 'EEE, MMM d, yyyy')} • {eventDate.start_time} - {eventDate.end_time}
                 </div>
               );
@@ -162,11 +162,11 @@ export default function EventProposalCard({ proposal, onApprove, onReject, onSta
       </div>
 
       {isOpen && (
-        <div className="flex flex-wrap gap-2 pt-4 border-t border-gray-100 dark:border-slate-700">
+        <div className="flex flex-wrap gap-2 pt-4 border-t border-line">
           {proposal.status === 'pending_review' && (
             <button
               onClick={onStartReview}
-              className="inline-flex items-center px-4 py-2 rounded-xl text-sm font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition-all dark:text-indigo-300 dark:bg-indigo-900/20 dark:hover:bg-indigo-900/40 dark:border-indigo-800"
+              className="inline-flex items-center px-4 py-2 rounded-xl text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 transition-all dark:text-brand-300 dark:bg-brand-900/20 dark:hover:bg-brand-900/40 dark:border-brand-800"
             >
               <Eye className="h-4 w-4 mr-2" />
               Start Review
@@ -174,14 +174,14 @@ export default function EventProposalCard({ proposal, onApprove, onReject, onSta
           )}
           <button
             onClick={onApprove}
-            className="inline-flex items-center px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 shadow-sm transition-all"
+            className="inline-flex items-center px-4 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all"
           >
             <Check className="h-4 w-4 mr-2" />
             Approve & Publish
           </button>
           <button
             onClick={() => setRejecting(true)}
-            className="inline-flex items-center px-4 py-2 rounded-xl text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 border border-gray-200 transition-all dark:text-gray-300 dark:bg-slate-700 dark:hover:bg-slate-600 dark:border-slate-600"
+            className="inline-flex items-center px-4 py-2 rounded-xl text-sm font-semibold text-mute bg-gray-100 hover:bg-gray-200 border border-line transition-all dark:bg-slate-700 dark:hover:bg-slate-600"
           >
             <XCircle className="h-4 w-4 mr-2" />
             Reject
@@ -198,7 +198,7 @@ export default function EventProposalCard({ proposal, onApprove, onReject, onSta
           <p className="text-red-700 dark:text-red-400">{describeDecision(proposal) ?? 'No reason recorded'}</p>
           <button
             onClick={onReopen}
-            className="mt-2 inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-bold text-indigo-700 bg-white hover:bg-indigo-50 border border-indigo-200 transition-all dark:text-indigo-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-indigo-800"
+            className="mt-2 inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold text-brand-700 bg-white hover:bg-brand-50 border border-brand-200 transition-all dark:text-brand-300 dark:bg-tint dark:hover:bg-slate-700 dark:border-brand-800"
           >
             <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
             Reopen for review
@@ -218,10 +218,10 @@ export default function EventProposalCard({ proposal, onApprove, onReject, onSta
       )}
 
       {proposal.status === 'approved' && !proposal.published_event_id && (
-        <div className="flex gap-2 pt-4 border-t border-gray-100 dark:border-slate-700">
+        <div className="flex gap-2 pt-4 border-t border-line">
           <button
             onClick={onApprove}
-            className="inline-flex items-center px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 shadow-sm transition-all"
+            className="inline-flex items-center px-4 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all"
           >
             <Check className="h-4 w-4 mr-2" />
             Publish
@@ -262,9 +262,9 @@ export function prefillFromProposal(proposal: EventProposalData): EventFormPrefi
 // Small empty-state helper shared by both surfaces.
 export function EventProposalEmptyState({ message }: { message: string }): JSX.Element {
   return (
-    <div className="text-center py-16 bg-gray-50 rounded-lg dark:bg-slate-800">
+    <div className="text-center py-16 bg-gray-50 rounded-lg dark:bg-tint">
       <Sparkles className="h-10 w-10 text-gray-300 mx-auto mb-2 dark:text-gray-600" />
-      <p className="text-gray-500 mb-4 dark:text-gray-400">{message}</p>
+      <p className="text-mute mb-4">{message}</p>
     </div>
   );
 }

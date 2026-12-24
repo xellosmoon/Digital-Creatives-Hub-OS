@@ -42,8 +42,8 @@ export interface GadgetTicketData {
 const PHASE: Record<LoanPhase, { label: string; icon: typeof Clock; badge: string; note: string }> = {
   requested: { label: 'Waiting for approval', icon: Hourglass, badge: 'bg-amber-100 text-amber-800 border-amber-300', note: "The Hub will confirm soon. You can still show this ticket at the desk." },
   upcoming: { label: 'Approved — see you soon!', icon: CheckCircle, badge: 'bg-emerald-100 text-emerald-800 border-emerald-300', note: 'Show this ticket at the Hub desk to pick it up.' },
-  out: { label: 'With you now', icon: PackageOpen, badge: 'bg-sky-100 text-sky-800 border-sky-300', note: 'Enjoy! Please bring it back to the desk by the end time.' },
-  late: { label: 'Past the return time', icon: AlertTriangle, badge: 'bg-rose-100 text-rose-800 border-rose-300', note: 'Please return it to the Hub desk as soon as you can.' },
+  out: { label: 'With you now', icon: PackageOpen, badge: 'bg-brand-100 text-brand-800 border-brand-300', note: 'Enjoy! Please bring it back to the desk by the end time.' },
+  late: { label: 'Past the return time', icon: AlertTriangle, badge: 'bg-flame-100 text-flame-800 border-flame-300', note: 'Please return it to the Hub desk as soon as you can.' },
   returned: { label: 'Returned — thank you!', icon: RotateCcw, badge: 'bg-gray-100 text-gray-700 border-gray-300', note: 'Thanks for taking good care of it.' },
   cancelled: { label: 'Cancelled', icon: XCircle, badge: 'bg-gray-100 text-gray-600 border-gray-300', note: '' },
 };
@@ -110,11 +110,11 @@ export default function GadgetTicket({ ticket, compact = false }: { ticket: Gadg
   const sameDay = new Date(ticket.start_time).toDateString() === new Date(ticket.end_time).toDateString();
 
   return (
-    <div className="rounded-3xl border-2 border-dashed border-fuchsia-300 bg-white shadow-xl overflow-hidden text-left">
-      <div className="bg-gradient-to-r from-violet-600 via-fuchsia-600 to-orange-500 text-white px-6 py-4 flex items-center justify-between">
+    <div className="rounded-3xl border-2 border-dashed border-brand-300 bg-white shadow-xl overflow-hidden text-left">
+      <div className="bg-brand-600 text-white px-6 py-4 flex items-center justify-between">
         <div>
-          <p className="text-[11px] uppercase tracking-widest text-white/80 font-bold">Digital Creatives Hub</p>
-          <p className="text-lg font-extrabold">Gadget Ticket</p>
+          <p className="text-[11px] uppercase tracking-widest text-white/80 font-semibold">Digital Creatives Hub</p>
+          <p className="text-lg font-semibold">Gadget Ticket</p>
         </div>
         <span className="text-3xl" aria-hidden="true">🎒</span>
       </div>
@@ -122,8 +122,8 @@ export default function GadgetTicket({ ticket, compact = false }: { ticket: Gadg
       <div className="p-5 space-y-4">
         <div className="text-center">
           <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold">Reference</p>
-          <p className="text-3xl font-mono font-extrabold text-gray-900 tracking-wider">{ticket.borrowing_reference}</p>
-          <span className={`inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full text-xs font-bold border-2 ${info.badge}`}>
+          <p className="text-3xl font-mono font-semibold text-gray-900 tracking-wider">{ticket.borrowing_reference}</p>
+          <span className={`inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full text-xs font-semibold border-2 ${info.badge}`}>
             <Icon className="h-3.5 w-3.5" /> {info.label}
           </span>
         </div>
@@ -135,29 +135,29 @@ export default function GadgetTicket({ ticket, compact = false }: { ticket: Gadg
           </div>
         )}
 
-        <div className="rounded-2xl bg-fuchsia-50/60 p-4 space-y-2 text-sm">
-          <p className="font-extrabold text-gray-900 text-base">
+        <div className="rounded-2xl bg-brand-50/60 p-4 space-y-2 text-sm">
+          <p className="font-semibold text-gray-900 text-base">
             {ticket.asset_name ?? 'Gadget'}
-            {ticket.unit_tag && <span className="ml-2 text-xs font-mono font-bold text-fuchsia-700 bg-white rounded-full px-2 py-0.5">{ticket.unit_tag}</span>}
+            {ticket.unit_tag && <span className="ml-2 text-xs font-mono font-semibold text-brand-700 bg-white rounded-full px-2 py-0.5">{ticket.unit_tag}</span>}
           </p>
           <p className="flex items-center gap-2 text-gray-700">
-            <CalendarClock className="h-4 w-4 text-fuchsia-600 flex-shrink-0" />
+            <CalendarClock className="h-4 w-4 text-brand-600 flex-shrink-0" />
             {format(new Date(ticket.start_time), 'EEE, MMM d · h:mm a')} – {format(new Date(ticket.end_time), sameDay ? 'h:mm a' : 'EEE, MMM d · h:mm a')}
           </p>
           {ticket.destination_location && (
-            <p className="flex items-center gap-2 text-gray-700"><MapPin className="h-4 w-4 text-fuchsia-600 flex-shrink-0" />{ticket.destination_location}</p>
+            <p className="flex items-center gap-2 text-gray-700"><MapPin className="h-4 w-4 text-brand-600 flex-shrink-0" />{ticket.destination_location}</p>
           )}
           {ticket.borrower_name && (
-            <p className="flex items-center gap-2 text-gray-700"><User className="h-4 w-4 text-fuchsia-600 flex-shrink-0" />{ticket.borrower_name}</p>
+            <p className="flex items-center gap-2 text-gray-700"><User className="h-4 w-4 text-brand-600 flex-shrink-0" />{ticket.borrower_name}</p>
           )}
           {ticket.booking_reference && (
-            <p className="text-xs text-gray-500">Part of room booking <span className="font-mono font-bold">{ticket.booking_reference}</span></p>
+            <p className="text-xs text-gray-500">Part of room booking <span className="font-mono font-semibold">{ticket.booking_reference}</span></p>
           )}
         </div>
 
         {phase === 'cancelled' ? (
           <div className="rounded-2xl border-2 border-gray-200 bg-gray-50 px-4 py-3 text-sm">
-            <p className="font-bold text-gray-900">
+            <p className="font-semibold text-gray-900">
               {decision.status_changed_by === 'guest' ? 'You cancelled this request' : 'This request was cancelled'}
             </p>
             <p className="text-gray-600 mt-0.5">{describeDecision({ status_reason: decision.status_reason, status_note: decision.status_note }) ?? 'Contact the Hub if you have questions.'}</p>
@@ -170,7 +170,7 @@ export default function GadgetTicket({ ticket, compact = false }: { ticket: Gadg
           <button
             type="button"
             onClick={() => setPrinting(true)}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-fuchsia-700 bg-fuchsia-50 hover:bg-fuchsia-100 border border-fuchsia-200"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200"
           >
             <Printer className="h-4 w-4" /> Print receiving form (optional)
           </button>
@@ -229,14 +229,14 @@ function CancelGadget({ reference, mobile, onCancelled }: {
   }
   return (
     <div className="rounded-2xl border-2 border-red-200 bg-red-50/60 p-4 space-y-3">
-      <p className="text-sm font-bold text-red-800">Cancel this gadget request?</p>
+      <p className="text-sm font-semibold text-red-800">Cancel this gadget request?</p>
       <div className="flex flex-wrap gap-2">
         {GUEST_CANCEL_REASONS.map((r) => (
           <button
             key={r}
             type="button"
             onClick={() => setReason(r)}
-            className={`px-3 py-1.5 rounded-full text-xs font-bold border ${reason === r ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-700 border-gray-300'}`}
+            className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${reason === r ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-700 border-gray-300'}`}
           >
             {r}
           </button>
@@ -251,7 +251,7 @@ function CancelGadget({ reference, mobile, onCancelled }: {
       />
       <div className="flex gap-2">
         <button type="button" onClick={() => setOpen(false)} disabled={working} className="flex-1 px-3 py-2 rounded-xl text-sm font-semibold text-gray-700 bg-white border border-gray-300">Keep it</button>
-        <button type="button" onClick={cancel} disabled={working} className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50">
+        <button type="button" onClick={cancel} disabled={working} className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50">
           {working && <Loader2 className="h-4 w-4 animate-spin" />} Yes, cancel
         </button>
       </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import BrandedLoader from '../shared/BrandedLoader';
 import { format } from 'date-fns';
 import { X, Calendar, Clock, Users, AlertTriangle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
@@ -84,7 +85,7 @@ export default function QuickBookingModal({ date, onClose }: QuickBookingModalPr
         return (
           <>
             <span className="line-through text-gray-400 text-xs">₱{pkg.hourly_rate}/hr or ₱{pkg.daily_rate}/day</span>
-            <span className="text-emerald-600 font-bold ml-1">FREE</span>
+            <span className="text-emerald-600 font-semibold ml-1">FREE</span>
           </>
         );
       }
@@ -92,7 +93,7 @@ export default function QuickBookingModal({ date, onClose }: QuickBookingModalPr
         return (
           <>
             <span className="line-through text-gray-400 text-xs">₱{pkg.hourly_rate}/hr</span>
-            <span className="text-emerald-600 font-bold ml-1">FREE</span>
+            <span className="text-emerald-600 font-semibold ml-1">FREE</span>
           </>
         );
       }
@@ -100,11 +101,11 @@ export default function QuickBookingModal({ date, onClose }: QuickBookingModalPr
         return (
           <>
             <span className="line-through text-gray-400 text-xs">₱{pkg.daily_rate}/day</span>
-            <span className="text-emerald-600 font-bold ml-1">FREE</span>
+            <span className="text-emerald-600 font-semibold ml-1">FREE</span>
           </>
         );
       }
-      return <span className="text-emerald-600 font-bold">FREE</span>;
+      return <span className="text-emerald-600 font-semibold">FREE</span>;
     }
 
     if (pkg.hourly_rate && pkg.daily_rate) return <span>₱{pkg.hourly_rate}/hr or ₱{pkg.daily_rate}/day</span>;
@@ -125,17 +126,17 @@ export default function QuickBookingModal({ date, onClose }: QuickBookingModalPr
 
   return (
     <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
-      <div className="bg-white dark:bg-slate-800 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-hidden">
+      <div className="bg-white dark:bg-tint rounded-lg max-w-2xl w-full max-h-[90vh] overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-slate-700 flex justify-between items-center">
+        <div className="px-6 py-4 border-b border-line flex justify-between items-center">
           <div>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white">Quick Book a Seat</h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+            <h2 className="text-xl font-semibold text-ink">Quick Book a Seat</h2>
+            <p className="text-sm text-mute mt-1">
               <Calendar className="inline w-4 h-4 mr-1" />
               {format(date, 'EEEE, MMMM d, yyyy')}
             </p>
           </div>
-          <button onClick={onClose} className="text-gray-400 dark:text-slate-500 hover:text-gray-500 dark:hover:text-slate-300">
+          <button onClick={onClose} className="text-mute hover:text-gray-500 dark:hover:text-slate-300">
             <X className="h-6 w-6" />
           </button>
         </div>
@@ -144,8 +145,8 @@ export default function QuickBookingModal({ date, onClose }: QuickBookingModalPr
         <div className="p-6 overflow-y-auto max-h-[calc(90vh-180px)]">
           {loading ? (
             <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mx-auto" />
-              <p className="mt-2 text-gray-600 dark:text-gray-400">Checking availability…</p>
+              <BrandedLoader size="sm" className="mx-auto" />
+              <p className="mt-2 text-mute">Checking availability…</p>
             </div>
           ) : (
             <div className="space-y-6">
@@ -170,7 +171,7 @@ export default function QuickBookingModal({ date, onClose }: QuickBookingModalPr
 
               {/* Package Selection */}
               <div>
-                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-3">Choose a Package</h3>
+                <h3 className="text-lg font-medium text-ink mb-3">Choose a Package</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {packages.map((pkg) => {
                     const notEnoughSeats = availableSeats !== null && pkg.seats_consumed > availableSeats;
@@ -183,16 +184,16 @@ export default function QuickBookingModal({ date, onClose }: QuickBookingModalPr
                           selectedPackage === pkg.id
                             ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
                             : notEnoughSeats
-                            ? 'border-gray-100 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 opacity-50 cursor-not-allowed'
-                            : 'border-gray-200 dark:border-slate-600 hover:border-gray-300 dark:hover:border-slate-500'
+                            ? 'border-line bg-gray-50 dark:bg-canvas opacity-50 cursor-not-allowed'
+                            : 'border-line hover:border-gray-300 dark:hover:border-slate-500'
                         }`}
                       >
-                        <h4 className="font-medium text-gray-900 dark:text-white">{pkg.name}</h4>
+                        <h4 className="font-medium text-ink">{pkg.name}</h4>
                         {pkg.description && (
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{pkg.description}</p>
+                          <p className="text-xs text-mute mt-0.5">{pkg.description}</p>
                         )}
                         <div className="flex items-center justify-between mt-2">
-                          <span className="text-xs text-gray-500 dark:text-gray-400">
+                          <span className="text-xs text-mute">
                             <Users className="inline w-3.5 h-3.5 mr-0.5" />
                             {pkg.seats_consumed} seat{pkg.seats_consumed > 1 ? 's' : ''}
                           </span>
@@ -201,7 +202,7 @@ export default function QuickBookingModal({ date, onClose }: QuickBookingModalPr
                           </span>
                         </div>
                         {pkg.is_bundle && (
-                          <span className="mt-1 inline-block text-[10px] font-medium bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded">
+                          <span className="mt-1 inline-block text-[10px] font-medium bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 px-1.5 py-0.5 rounded">
                             Bundle
                           </span>
                         )}
@@ -213,7 +214,7 @@ export default function QuickBookingModal({ date, onClose }: QuickBookingModalPr
 
               {/* Time Selection */}
               <div>
-                <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-3">
+                <h3 className="text-lg font-medium text-ink mb-3">
                   <Clock className="inline w-5 h-5 mr-1" />
                   Preferred Start Time (Optional)
                 </h3>
@@ -225,7 +226,7 @@ export default function QuickBookingModal({ date, onClose }: QuickBookingModalPr
                       className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                         selectedTime === time
                           ? 'bg-primary-600 text-white'
-                          : 'bg-gray-100 dark:bg-slate-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-600'
+                          : 'bg-gray-100 dark:bg-slate-700 text-mute hover:bg-gray-200 dark:hover:bg-slate-600'
                       }`}
                     >
                       {time}
@@ -238,10 +239,10 @@ export default function QuickBookingModal({ date, onClose }: QuickBookingModalPr
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-gray-200 dark:border-slate-700 flex justify-between">
+        <div className="px-6 py-4 border-t border-line flex justify-between">
           <button
             onClick={onClose}
-            className="px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-md text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-700"
+            className="px-4 py-2 border border-line rounded-md text-mute hover:bg-gray-50 dark:hover:bg-slate-700"
           >
             Cancel
           </button>

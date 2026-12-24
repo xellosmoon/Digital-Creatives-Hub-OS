@@ -90,20 +90,20 @@ export default function NotificationPreferences({ userId }: NotificationPreferen
   }
 
   return (
-    <div className="bg-white dark:bg-slate-800 shadow rounded-lg p-6">
+    <div className="bg-white dark:bg-tint shadow rounded-lg p-6">
       <div className="flex items-center mb-6">
         <Bell className="h-6 w-6 text-primary-600 dark:text-primary-400 mr-2" />
-        <h2 className="text-xl font-semibold text-gray-900 dark:text-white">Notification Preferences</h2>
+        <h2 className="text-xl font-semibold text-ink">Notification Preferences</h2>
       </div>
 
       <div className="space-y-6">
         {/* Email Notifications */}
         <div className="flex items-center justify-between">
           <div className="flex items-center">
-            <Mail className="h-5 w-5 text-gray-400 dark:text-gray-500 mr-3" />
+            <Mail className="h-5 w-5 text-mute mr-3" />
             <div>
-              <p className="text-sm font-medium text-gray-900 dark:text-white">Email Notifications</p>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Receive booking updates via email</p>
+              <p className="text-sm font-medium text-ink">Email Notifications</p>
+              <p className="text-sm text-mute">Receive booking updates via email</p>
             </div>
           </div>
           <label className="relative inline-flex items-center cursor-pointer">
@@ -120,10 +120,10 @@ export default function NotificationPreferences({ userId }: NotificationPreferen
         {/* SMS Notifications */}
         <div className="flex items-center justify-between">
           <div className="flex items-center">
-            <MessageSquare className="h-5 w-5 text-gray-400 dark:text-gray-500 mr-3" />
+            <MessageSquare className="h-5 w-5 text-mute mr-3" />
             <div>
-              <p className="text-sm font-medium text-gray-900 dark:text-white">SMS Notifications</p>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Receive booking updates via SMS</p>
+              <p className="text-sm font-medium text-ink">SMS Notifications</p>
+              <p className="text-sm text-mute">Receive booking updates via SMS</p>
             </div>
           </div>
           <label className="relative inline-flex items-center cursor-pointer">
@@ -138,13 +138,13 @@ export default function NotificationPreferences({ userId }: NotificationPreferen
         </div>
 
         {/* Booking Reminders */}
-        <div className="border-t border-gray-200 dark:border-slate-700 pt-6">
+        <div className="border-t border-line pt-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center">
-              <Clock className="h-5 w-5 text-gray-400 dark:text-gray-500 mr-3" />
+              <Clock className="h-5 w-5 text-mute mr-3" />
               <div>
-                <p className="text-sm font-medium text-gray-900 dark:text-white">Booking Reminders</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Get reminded before your bookings</p>
+                <p className="text-sm font-medium text-ink">Booking Reminders</p>
+                <p className="text-sm text-mute">Get reminded before your bookings</p>
               </div>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
@@ -160,13 +160,13 @@ export default function NotificationPreferences({ userId }: NotificationPreferen
 
           {preferences.booking_reminders && (
             <div className="ml-8">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <label className="block text-sm font-medium text-mute mb-2">
                 Remind me before
               </label>
               <select
                 value={preferences.reminder_hours}
                 onChange={(e) => setPreferences({ ...preferences, reminder_hours: parseInt(e.target.value) })}
-                className="block w-full pl-3 pr-10 py-2 text-base border-gray-300 dark:border-slate-600 dark:bg-slate-900 dark:text-white focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm rounded-md"
+                className="block w-full pl-3 pr-10 py-2 text-base border-line dark:bg-canvas dark:text-white focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm rounded-md"
               >
                 <option value={1}>1 hour</option>
                 <option value={2}>2 hours</option>

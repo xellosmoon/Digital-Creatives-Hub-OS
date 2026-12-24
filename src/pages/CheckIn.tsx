@@ -3,9 +3,11 @@ import { Helmet } from 'react-helmet-async';
 import { format } from 'date-fns';
 import { ArrowLeft, ArrowRight, Check, Delete, Loader2, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import confetti from 'canvas-confetti';
 import { supabase } from '../lib/supabase';
 import { getErrorMessage } from '../lib/getErrorMessage';
+import FloatingShapes from '../components/brand/FloatingShapes';
+import VisitBadge from '../components/hub/VisitBadge';
+import { celebrate, popConfetti } from '../lib/confetti';
 import { PCIDA_DOMAINS, PURPOSE_OF_VISIT_OPTIONS, SECTOR_OPTIONS } from '../types/hub';
 import { CHIP_GRADIENTS } from '../components/shared/ChipGrid';
 import { sessionOnDay } from '../lib/eventDates';
@@ -18,6 +20,9 @@ import { sessionOnDay } from '../lib/eventDates';
 //                (no)  what describes you → where you work/study
 //                → creative fields → email → gender → age → purpose
 // Returning:     number → "Welcome back!" → purpose   (≈3 taps)
+//                Never answered the small-business question (signed up
+//                before Nov 28)? It's asked once after Welcome back
+//                (migration 083), then remembered.
 //
 // Single-choice screens advance on tap. Every screen has Back. The kiosk
 // resets itself if someone walks away mid-way, and logs which screen each
@@ -61,6 +66,8 @@ interface ReturningVisitor {
   creative_domains: string[];
   masked_email: string | null;
   has_email: boolean;
+  /** Has answered the small-business question on some visit (083). */
+  asked_business: boolean;
 }
 
 interface TodayEvent { id: string; title: string; start_time: string; end_time: string; access: string | null }
@@ -142,9 +149,6 @@ const GENDERS: Array<{ value: string; emoji: string }> = [
 ];
 const EMAIL_DOMAINS = ['@gmail.com', '@yahoo.com', '@outlook.com'];
 const NON_MSME_SECTORS = SECTOR_OPTIONS.filter((s) => s !== MSME_SECTOR);
-const FLOATERS = ['🎨', '🎬', '🎧', '💡', '🚀', '✨', '🎮', '📸', '🏪', '🎤', '💻', '🌟'];
-const CONFETTI_COLORS = ['#d946ef', '#8b5cf6', '#6366f1', '#14b8a6', '#f59e0b', '#ec4899'];
-
 /** The screens this visit will go through, given what we know so far.
  *  Drives both "what comes next" and the progress bar. */
 function buildPath(f: KioskForm, hasEvents: boolean, returning: ReturningVisitor | null): Step[] {
@@ -153,6 +157,12 @@ function buildPath(f: KioskForm, hasEvents: boolean, returning: ReturningVisitor
   p.push('mobile');
   if (returning) {
     p.push('welcome');
+    if (!returning.asked_business) {
+      p.push('business');
+      if (f.inBusiness === true) p.push('business_name');
+      // Said no, but on file as an MSME from the old kiosk: ask again.
+      else if (f.inBusiness === false && returning.sector === MSME_SECTOR) p.push('sector', 'organization');
+    }
   } else {
     p.push('name', 'business');
     if (f.inBusiness === false) p.push('sector', 'organization');
@@ -161,22 +171,6 @@ function buildPath(f: KioskForm, hasEvents: boolean, returning: ReturningVisitor
   }
   if (!f.eventId) p.push('purpose');
   return p;
-}
-
-/** Little confetti pop from wherever the screen was tapped. */
-function burst(e?: { clientX: number; clientY: number }, big = false): void {
-  const x = e ? e.clientX / window.innerWidth : 0.5;
-  const y = e ? e.clientY / window.innerHeight : 0.5;
-  confetti({
-    particleCount: big ? 40 : 14,
-    spread: big ? 90 : 60,
-    startVelocity: big ? 32 : 20,
-    scalar: big ? 0.9 : 0.7,
-    ticks: big ? 90 : 55,
-    origin: { x, y },
-    colors: CONFETTI_COLORS,
-    disableForReducedMotion: true,
-  });
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -291,6 +285,9 @@ export default function CheckIn(): JSX.Element {
     setSubmitting(true);
     const owns = f.inBusiness === true;
     const role = f.bizRole ?? 'owner';
+    // A returning visitor answering the business question for the first
+    // time gets their profile updated from the answer.
+    const answeredNow = !!returning && f.inBusiness !== null;
     // The row's id is this visit's id, so retrying after a dropped
     // connection can never save the same check-in twice: if the first try
     // actually landed, the retry hits a duplicate key (23505) = done.
@@ -298,11 +295,13 @@ export default function CheckIn(): JSX.Element {
         id: visitId.current,
         mobile_number: f.mobile,
         full_name: returning ? returning.full_name : f.name.trim(),
-        sector: returning ? returning.sector || null : owns ? MSME_SECTOR : f.sector || null,
-        organization: returning
-          ? returning.organization || null
-          : owns ? f.businessName.trim() : f.organization.trim() || null,
-        designation: returning ? returning.designation || null : owns ? BIZ_ROLE_LABEL[role] : null,
+        sector: owns ? MSME_SECTOR : f.sector || (returning ? returning.sector || null : null),
+        organization: owns
+          ? f.businessName.trim()
+          : f.organization.trim() || (returning ? returning.organization || null : null),
+        designation: owns
+          ? BIZ_ROLE_LABEL[role]
+          : returning && !(answeredNow && f.sector) ? returning.designation || null : null,
         creative_domains: returning
           ? (returning.creative_domains.length ? returning.creative_domains : null)
           : f.notCreative ? null : f.creativeDomains,
@@ -319,12 +318,18 @@ export default function CheckIn(): JSX.Element {
         privacy_consented: true,
         consent_timestamp: new Date().toISOString(),
         is_walk_in: !returning,
+        ...(f.inBusiness !== null ? { in_business: f.inBusiness } : {}),
     };
     try {
       let err: { code?: string; message?: string } | null = null;
       for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
         if (attempt > 0) await wait(RETRY_DELAYS_MS[attempt - 1]);
         ({ error: err } = await supabase.from('hub_attendance').insert(row));
+        // Migration 083 not run yet: save without the new column.
+        if (err && (err.code === 'PGRST204' || err.code === '42703') && 'in_business' in row) {
+          delete (row as { in_business?: boolean }).in_business;
+          ({ error: err } = await supabase.from('hub_attendance').insert(row));
+        }
         if (!err || err.code === '23505') { err = null; break; }
         if (!isNetworkError(err)) break;
       }
@@ -378,6 +383,8 @@ export default function CheckIn(): JSX.Element {
           ),
           masked_email: u.masked_email ?? null,
           has_email: !!u.has_email,
+          // Missing (083 not run yet) = treat as answered, never nag.
+          asked_business: u.asked_business !== false,
         });
         goTo('welcome');
       } else {
@@ -460,16 +467,10 @@ export default function CheckIn(): JSX.Element {
   // ── Celebration + auto-reset ──────────────────────────────────
   useEffect(() => {
     if (step !== 'done') return;
-    const end = Date.now() + 2500;
-    const frame = (): void => {
-      confetti({ particleCount: 6, angle: 60, spread: 60, origin: { x: 0 }, colors: CONFETTI_COLORS, disableForReducedMotion: true });
-      confetti({ particleCount: 6, angle: 120, spread: 60, origin: { x: 1 }, colors: CONFETTI_COLORS, disableForReducedMotion: true });
-      if (Date.now() < end) requestAnimationFrame(frame);
-    };
-    frame();
+    const stopConfetti = celebrate(2500);
     setDoneLeft(DONE_RESET_S);
     const t = setInterval(() => setDoneLeft((s) => s - 1), 1000);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); stopConfetti(); };
   }, [step]);
 
   useEffect(() => {
@@ -493,7 +494,7 @@ export default function CheckIn(): JSX.Element {
   const header = (emoji: string, title: string, subtitle?: string, anim = 'k-bob'): JSX.Element => (
     <div className="text-center mb-6">
       <div className={`text-6xl sm:text-7xl mb-3 inline-block ${anim}`} aria-hidden="true">{emoji}</div>
-      <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-500 dark:from-violet-300 dark:via-fuchsia-300 dark:to-pink-300 bg-clip-text text-transparent leading-tight">
+      <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-ink leading-tight">
         {title}
       </h1>
       {subtitle && <p className="mt-2 text-sm sm:text-base text-slate-500 dark:text-white/60">{subtitle}</p>}
@@ -505,7 +506,7 @@ export default function CheckIn(): JSX.Element {
       type="button"
       onClick={onClick}
       disabled={submitting}
-      className="k-shine group relative w-full mt-6 flex items-center justify-center gap-2 py-4 rounded-2xl text-lg font-extrabold text-white bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-500 shadow-xl shadow-fuchsia-500/30 hover:shadow-fuchsia-500/50 hover:-translate-y-0.5 active:scale-[0.97] transition-all disabled:opacity-60"
+      className="k-shine group relative w-full mt-6 flex items-center justify-center gap-2 py-4 rounded-2xl text-lg font-semibold text-white bg-brand-600 shadow-xl shadow-black/5 hover:shadow-black/5 hover:-translate-y-0.5 active:scale-[0.97] transition-all disabled:opacity-60"
     >
       {submitting ? <Loader2 className="h-5 w-5 animate-spin" /> : (
         <>
@@ -516,7 +517,7 @@ export default function CheckIn(): JSX.Element {
   );
 
   const errorLine = error ? (
-    <p key={shakeKey} className="k-shake mt-3 text-center text-sm font-bold text-rose-500 dark:text-rose-300">{error}</p>
+    <p key={shakeKey} className="k-shake mt-3 text-center text-sm font-semibold text-flame-500 dark:text-flame-300">{error}</p>
   ) : null;
 
   const bigInput = (props: {
@@ -534,7 +535,7 @@ export default function CheckIn(): JSX.Element {
       autoFocus
       autoComplete="off"
       autoCapitalize={props.autoCapitalize}
-      className={`w-full text-center ${props.roomForBadge ? 'text-xl sm:text-2xl px-14' : 'text-2xl sm:text-3xl px-5'} font-bold bg-violet-50/70 dark:bg-white/10 border-4 border-violet-200 dark:border-white/15 rounded-3xl py-5 text-slate-900 dark:text-white placeholder:text-slate-300 dark:placeholder:text-white/25 focus:outline-none focus:border-fuchsia-400 focus:ring-8 focus:ring-fuchsia-400/15 transition-all`}
+      className={`w-full text-center ${props.roomForBadge ? 'text-xl sm:text-2xl px-14' : 'text-2xl sm:text-3xl px-5'} font-semibold bg-brand-50/70 dark:bg-white/10 border-4 border-brand-200 dark:border-white/15 rounded-3xl py-5 text-ink placeholder:text-slate-300 dark:placeholder:text-white/25 focus:outline-none focus:border-brand-400 focus:ring-8 focus:ring-brand-400/15 transition-all`}
     />
   );
 
@@ -552,7 +553,7 @@ export default function CheckIn(): JSX.Element {
       } ${
         opts.selected
           ? `bg-gradient-to-br ${CHIP_GRADIENTS[opts.color % CHIP_GRADIENTS.length]} text-white border-transparent shadow-xl scale-[1.03]`
-          : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-700 dark:text-white/85 hover:border-fuchsia-300 dark:hover:border-fuchsia-400/50 hover:shadow-lg'
+          : 'bg-white dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-700 dark:text-white/85 hover:border-brand-300 dark:hover:border-brand-400/50 hover:shadow-lg'
       }`}
       style={{ animationDelay: `${(opts.color % 10) * 35}ms` }}
     >
@@ -560,7 +561,7 @@ export default function CheckIn(): JSX.Element {
         {opts.emoji}
       </span>
       <span className="flex-1 min-w-0">
-        <span className="block font-bold text-[15px] leading-snug">{opts.label}</span>
+        <span className="block font-semibold text-[15px] leading-snug">{opts.label}</span>
         {opts.sub && <span className={`block text-xs mt-0.5 ${opts.selected ? 'text-white/85' : 'text-slate-400 dark:text-white/50'}`}>{opts.sub}</span>}
       </span>
       {opts.selected && (
@@ -578,12 +579,12 @@ export default function CheckIn(): JSX.Element {
           <button
             key={i}
             type="button"
-            onClick={(e) => { if (k === 'del') onDelete(); else { onDigit(k); burst(e); } }}
+            onClick={(e) => { if (k === 'del') onDelete(); else { onDigit(k); popConfetti(e); } }}
             aria-label={k === 'del' ? 'Delete' : k}
-            className={`h-16 rounded-2xl text-2xl font-extrabold transition-all duration-150 active:scale-90 ${
+            className={`h-16 rounded-2xl text-2xl font-semibold transition-all duration-150 active:scale-90 ${
               k === 'del'
-                ? 'bg-rose-100 dark:bg-rose-500/20 text-rose-500 dark:text-rose-300 hover:bg-rose-200 flex items-center justify-center'
-                : 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-white hover:bg-gradient-to-br hover:from-violet-500 hover:to-fuchsia-500 hover:text-white hover:shadow-lg'
+                ? 'bg-flame-100 dark:bg-flame-500/20 text-flame-500 dark:text-flame-300 hover:bg-flame-200 flex items-center justify-center'
+                : 'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-white hover:bg-gradient-to-br hover:from-brand-700 hover:to-brand-700 hover:text-white hover:shadow-lg'
             }`}
           >
             {k === 'del' ? <Delete className="h-6 w-6" /> : k}
@@ -600,12 +601,12 @@ export default function CheckIn(): JSX.Element {
         return (
           <div>
             {header('👋', 'Hi there! Welcome to the Hub', 'Check in takes about a minute. Ready?', 'k-wave')}
-            <div className="rounded-3xl bg-gradient-to-br from-violet-50 to-fuchsia-50 dark:from-white/5 dark:to-white/5 border-2 border-violet-100 dark:border-white/10 p-4 text-[13px] text-slate-600 dark:text-white/70 space-y-2.5">
-              <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-white">
+            <div className="rounded-3xl bg-brand-50 dark:bg-white/5 border-2 border-brand-100 dark:border-white/10 p-4 text-[13px] text-slate-600 dark:text-white/70 space-y-2.5">
+              <div className="flex items-center gap-2 font-semibold text-ink">
                 <ShieldCheck className="h-5 w-5 text-emerald-500" /> Your privacy (RA 10173)
               </div>
               <p>
-                The <b className="text-slate-800 dark:text-white">Digital Creatives Hub</b>, a DTI Shared Service Facility, collects your details for:
+                The <b className="text-ink">Digital Creatives Hub</b>, a DTI Shared Service Facility, collects your details for:
               </p>
               <ul className="space-y-1.5">
                 <li>📊 <b className="text-slate-800 dark:text-white/90">DTI SSF monitoring</b>: attendance tracking for the Department of Trade and Industry</li>
@@ -616,7 +617,7 @@ export default function CheckIn(): JSX.Element {
                 We never share your data with third parties for commercial purposes. You can ask the Hub Secretariat to see, correct or delete it anytime.
               </p>
             </div>
-            {nextButton(() => { burst(undefined, true); goTo(hasJoinables ? 'event' : 'mobile'); }, "I agree, let's go!", '🚀')}
+            {nextButton(() => { popConfetti(undefined, true); goTo(hasJoinables ? 'event' : 'mobile'); }, "I agree, let's go!", '🚀')}
             <p className="text-center text-[11px] text-slate-400 dark:text-white/40 mt-2">
               Tapping the button means you consent to the collection and use of your data as described above.
             </p>
@@ -634,7 +635,7 @@ export default function CheckIn(): JSX.Element {
                   key: ev.id, emoji: ev.access === 'team' ? '🧑‍💻' : ev.access === 'exclusive' ? '💌' : '🎟️', label: ev.title, color: i + 3,
                   sub: `${ev.access === 'team' ? 'Team session · ' : ''}${format(new Date(ev.start_time), 'h:mm a')} – ${format(new Date(ev.end_time), 'h:mm a')}`,
                   selected: form.eventId === ev.id,
-                  onPick: (e) => { burst(e); advance({ eventId: ev.id, bookingId: null }); },
+                  onPick: (e) => { popConfetti(e); advance({ eventId: ev.id, bookingId: null }); },
                 }),
               )}
               {todayParties.map((p, i) =>
@@ -642,12 +643,12 @@ export default function CheckIn(): JSX.Element {
                   key: p.id, emoji: '👯', label: `${p.host}’s group`, color: i + todayEvents.length + 3,
                   sub: `${p.group_size} ${p.group_size === 1 ? 'seat' : 'seats'} · ${format(new Date(p.start_time), 'h:mm a')} – ${format(new Date(p.end_time), 'h:mm a')}${p.checked_in > 0 ? ` · ${p.checked_in} here already` : ''}`,
                   selected: form.bookingId === p.id,
-                  onPick: (e) => { burst(e); advance({ bookingId: p.id, eventId: null }); },
+                  onPick: (e) => { popConfetti(e); advance({ bookingId: p.id, eventId: null }); },
                 }),
               )}
               {tile({
                 key: 'none', emoji: '🚶', label: 'Nope, just me', color: 1,
-                selected: false, onPick: (e) => { burst(e); advance({ eventId: null, bookingId: null }); },
+                selected: false, onPick: (e) => { popConfetti(e); advance({ eventId: null, bookingId: null }); },
               })}
             </div>
           </div>
@@ -666,10 +667,10 @@ export default function CheckIn(): JSX.Element {
                 onChange={(e) => setMobile(e.target.value)}
                 placeholder="09XX XXX XXXX"
                 autoFocus
-                className="w-full text-center font-mono text-3xl sm:text-4xl font-extrabold tracking-[0.15em] bg-violet-50/70 dark:bg-white/10 border-4 border-violet-200 dark:border-white/15 rounded-3xl px-4 py-5 text-slate-900 dark:text-white placeholder:text-slate-300 dark:placeholder:text-white/20 focus:outline-none focus:border-fuchsia-400 focus:ring-8 focus:ring-fuchsia-400/15"
+                className="w-full text-center font-mono text-3xl sm:text-4xl font-semibold tracking-[0.15em] bg-brand-50/70 dark:bg-white/10 border-4 border-brand-200 dark:border-white/15 rounded-3xl px-4 py-5 text-ink placeholder:text-slate-300 dark:placeholder:text-white/20 focus:outline-none focus:border-brand-400 focus:ring-8 focus:ring-brand-400/15"
               />
               {lookingUp && (
-                <div className="absolute inset-0 rounded-3xl bg-white/85 dark:bg-slate-900/85 flex items-center justify-center gap-2 font-bold text-violet-600 dark:text-violet-300">
+                <div className="absolute inset-0 rounded-3xl bg-white/85 dark:bg-canvas/85 flex items-center justify-center gap-2 font-semibold text-brand-600 dark:text-brand-300">
                   <Loader2 className="h-5 w-5 animate-spin" /> Looking you up…
                 </div>
               )}
@@ -680,7 +681,7 @@ export default function CheckIn(): JSX.Element {
                 <span
                   key={i}
                   className={`h-2.5 w-2.5 rounded-full transition-all duration-300 ${
-                    i < form.mobile.length ? 'bg-gradient-to-br from-violet-500 to-fuchsia-500 scale-125 shadow shadow-fuchsia-400/50' : 'bg-slate-200 dark:bg-white/15'
+                    i < form.mobile.length ? 'bg-brand-600 scale-125 shadow shadow-black/5' : 'bg-slate-200 dark:bg-white/15'
                   }`}
                 />
               ))}
@@ -698,25 +699,25 @@ export default function CheckIn(): JSX.Element {
         return (
           <div>
             {header('🥳', `Welcome back, ${name1 || 'friend'}!`, 'So good to see you again', 'k-tada')}
-            <div className="k-pop rounded-3xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 p-[3px] shadow-2xl shadow-fuchsia-500/30">
-              <div className="rounded-[1.35rem] bg-white dark:bg-slate-900 px-5 py-6 flex items-center gap-4">
+            <div className="k-pop rounded-3xl bg-brand-600 p-[3px] shadow-2xl shadow-black/5">
+              <div className="rounded-[1.35rem] bg-white dark:bg-canvas px-5 py-6 flex items-center gap-4">
                 <div className="relative">
-                  <span className="absolute inset-0 rounded-full bg-fuchsia-400 animate-ping opacity-30" />
-                  <div className="relative h-16 w-16 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white text-2xl font-extrabold flex items-center justify-center shadow-lg">
+                  <span className="absolute inset-0 rounded-full bg-brand-400 animate-ping opacity-30" />
+                  <div className="relative h-16 w-16 rounded-full bg-brand-600 text-white text-2xl font-semibold flex items-center justify-center shadow-lg">
                     {initials || '🙂'}
                   </div>
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xl font-extrabold text-slate-900 dark:text-white truncate">{r?.full_name}</p>
+                  <p className="text-xl font-semibold text-ink truncate">{r?.full_name}</p>
                   {line && <p className="text-sm text-slate-500 dark:text-white/60 truncate">{line}</p>}
                 </div>
               </div>
             </div>
-            {nextButton(() => { burst(undefined, true); advance(); }, "That's me!", '🙌')}
+            {nextButton(() => { popConfetti(undefined, true); advance(); }, "That's me!", '🙌')}
             <button
               type="button"
               onClick={() => { setReturning(null); update({ name: '' }); goTo('name', true); }}
-              className="w-full mt-3 py-3 rounded-2xl text-sm font-bold text-slate-400 dark:text-white/50 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all"
+              className="w-full mt-3 py-3 rounded-2xl text-sm font-semibold text-slate-400 dark:text-white/50 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-all"
             >
               Not me
             </button>
@@ -733,7 +734,7 @@ export default function CheckIn(): JSX.Element {
             {bigInput({ value: form.name, onChange: (v) => update({ name: v }), placeholder: 'Juan Dela Cruz', onEnter: go, autoCapitalize: 'words' })}
             <div className="h-14 flex items-center justify-center">
               {firstName(form.name).length >= 2 && (
-                <span key={firstName(form.name)} className="k-pop inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-amber-100 to-pink-100 dark:from-amber-500/20 dark:to-pink-500/20 text-lg font-extrabold text-pink-600 dark:text-pink-200">
+                <span key={firstName(form.name)} className="k-pop inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-100 dark:bg-amber-500/20 text-lg font-semibold text-flame-600 dark:text-flame-200">
                   Hi, {firstName(form.name)}! <span className="k-wave inline-block">👋</span>
                 </span>
               )}
@@ -750,28 +751,40 @@ export default function CheckIn(): JSX.Element {
           {
             role: 'owner' as const, emoji: '🙌', bg: '🏪', title: 'I own one',
             sub: 'Owner, co-owner, partner or proprietor',
-            cls: 'from-amber-400 via-orange-500 to-pink-500 shadow-orange-500/30',
+            cls: 'from-orange-500 to-orange-500 shadow-black/5',
           },
           {
             role: 'staff' as const, emoji: '🤝', bg: '🧑‍🍳', title: 'I work for one',
             sub: 'Employee, staff, crew, helper, part-timer or family helping out',
-            cls: 'from-emerald-400 via-teal-500 to-cyan-600 shadow-teal-500/30',
+            cls: 'from-emerald-600 to-emerald-600 shadow-black/5',
           },
           {
             role: null, emoji: '👋', bg: '🙋', title: 'Neither',
             sub: "Student, freelancer, government or big-company employee…",
-            cls: 'from-sky-400 via-indigo-500 to-violet-600 shadow-indigo-500/30',
+            cls: 'from-brand-600 to-brand-600 shadow-black/5',
           },
         ];
         return (
           <div>
+            {returning && (
+              <p className="k-pop mb-3 text-center">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500 text-white text-xs font-semibold uppercase tracking-wider shadow-md">
+                  🆕 One quick new question, just this once
+                </span>
+              </p>
+            )}
             {header('🏪', `${name1 ? `${name1}, are` : 'Are'} you part of a small business?`, 'Sari-sari store, online shop, studio, food stall, carinderia… owners and workers both count!')}
             <div className="grid gap-3">
               {choices.map((c, i) => (
                 <button
                   key={c.title}
                   type="button"
-                  onClick={(e) => { burst(e, c.role !== null); advance({ inBusiness: c.role !== null, bizRole: c.role }); }}
+                  onClick={(e) => {
+                    popConfetti(e, c.role !== null);
+                    // Returning MSME from the old kiosk: start from the business name on file.
+                    const prefill = returning && returning.sector === MSME_SECTOR && !form.businessName ? { businessName: returning.organization } : {};
+                    advance({ inBusiness: c.role !== null, bizRole: c.role, ...(c.role !== null ? prefill : {}) });
+                  }}
                   className={`k-pop group relative overflow-hidden rounded-3xl px-6 py-5 text-left bg-gradient-to-br ${c.cls} text-white shadow-xl hover:-translate-y-1 hover:shadow-2xl active:scale-95 transition-all`}
                   style={{ animationDelay: `${i * 80}ms` }}
                 >
@@ -779,7 +792,7 @@ export default function CheckIn(): JSX.Element {
                   <span className="flex items-center gap-3">
                     <span className="text-4xl" aria-hidden="true">{c.emoji}</span>
                     <span>
-                      <span className="block text-2xl font-extrabold">{c.title}</span>
+                      <span className="block text-2xl font-semibold">{c.title}</span>
                       <span className="block text-sm text-white/85">{c.sub}</span>
                     </span>
                   </span>
@@ -801,16 +814,16 @@ export default function CheckIn(): JSX.Element {
             {/* Live storefront sign */}
             <div className="mx-auto max-w-sm mb-5" aria-hidden="true">
               <div className="h-7 rounded-t-2xl k-awning shadow-md" />
-              <div className="relative bg-gradient-to-b from-amber-50 to-orange-50 dark:from-slate-800 dark:to-slate-800 border-x-4 border-b-4 border-amber-200 dark:border-white/10 rounded-b-2xl px-4 pt-4 pb-5 text-center">
-                <span className="k-blink absolute top-2 right-3 text-[10px] font-black tracking-widest px-2 py-0.5 rounded bg-pink-500 text-white shadow shadow-pink-500/60">OPEN</span>
-                <p key={shown} className={`k-pop text-2xl font-black break-words ${form.businessName.trim() ? 'text-orange-600 dark:text-amber-300' : 'text-slate-300 dark:text-white/25'}`}>
+              <div className="relative bg-amber-50 dark:bg-tint border-x-4 border-b-4 border-amber-200 dark:border-white/10 rounded-b-2xl px-4 pt-4 pb-5 text-center">
+                <span className="k-blink absolute top-2 right-3 text-[10px] font-semibold tracking-widest px-2 py-0.5 rounded bg-flame-500 text-white shadow shadow-black/5">OPEN</span>
+                <p key={shown} className={`k-pop text-2xl font-semibold break-words ${form.businessName.trim() ? 'text-orange-600 dark:text-amber-300' : 'text-slate-300 dark:text-white/25'}`}>
                   {shown}
                 </p>
               </div>
             </div>
             {bigInput({ value: form.businessName, onChange: (v) => update({ businessName: v }), placeholder: 'Tindahan ni Juan', onEnter: go, autoCapitalize: 'words' })}
             <p className="mt-3 text-center">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-200 text-xs font-bold">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-200 text-xs font-semibold">
                 🏆 {staff ? 'This business gets counted as an MSME served' : "You'll be counted as an MSME"}
               </span>
             </p>
@@ -829,7 +842,7 @@ export default function CheckIn(): JSX.Element {
               {NON_MSME_SECTORS.map((s, i) =>
                 tile({
                   key: s, emoji: SECTOR_EMOJI[s] ?? '✨', label: s.replace('/', ' / '), color: i,
-                  selected: form.sector === s, onPick: (e) => { burst(e); advance({ sector: s }); },
+                  selected: form.sector === s, onPick: (e) => { popConfetti(e); advance({ sector: s }); },
                 }),
               )}
             </div>
@@ -849,7 +862,7 @@ export default function CheckIn(): JSX.Element {
       case 'domains': {
         const toggle = (d: string, e: React.MouseEvent): void => {
           const on = form.creativeDomains.includes(d);
-          if (!on) burst(e);
+          if (!on) popConfetti(e);
           update({ notCreative: false, creativeDomains: on ? form.creativeDomains.filter((x) => x !== d) : [...form.creativeDomains, d] });
         };
         const go = (): void =>
@@ -891,7 +904,7 @@ export default function CheckIn(): JSX.Element {
             <div className="relative">
               {bigInput({ value: form.email, onChange: (v) => update({ email: v.replace(/\s/g, '') }), placeholder: 'juan@gmail.com', type: 'email', inputMode: 'email', onEnter: go, autoCapitalize: 'none', roomForBadge: true })}
               {isValidEmail(form.email) && (
-                <span className="k-pop absolute right-4 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/40">
+                <span className="k-pop absolute right-4 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-black/5">
                   <Check className="h-5 w-5" />
                 </span>
               )}
@@ -904,7 +917,7 @@ export default function CheckIn(): JSX.Element {
                   // Keep the keyboard on the email box, so Enter still means "Next".
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => addDomain(d)}
-                  className="px-3.5 py-2 rounded-full text-sm font-bold bg-violet-100 dark:bg-white/10 text-violet-700 dark:text-violet-200 hover:bg-violet-200 dark:hover:bg-white/20 active:scale-95 transition-all"
+                  className="px-3.5 py-2 rounded-full text-sm font-semibold bg-brand-100 dark:bg-white/10 text-brand-700 dark:text-brand-200 hover:bg-brand-200 dark:hover:bg-white/20 active:scale-95 transition-all"
                 >
                   {d}
                 </button>
@@ -925,7 +938,7 @@ export default function CheckIn(): JSX.Element {
               {GENDERS.map((g, i) =>
                 tile({
                   key: g.value, emoji: g.emoji, label: g.value, color: i * 2 + 1,
-                  selected: form.gender === g.value, onPick: (e) => { burst(e); advance({ gender: g.value }); },
+                  selected: form.gender === g.value, onPick: (e) => { popConfetti(e); advance({ gender: g.value }); },
                 }),
               )}
             </div>
@@ -940,7 +953,7 @@ export default function CheckIn(): JSX.Element {
           <div>
             {header('🎂', 'How old are you?', 'Optional, skip if you like')}
             <div className="text-center">
-              <span key={form.age} className={`k-pop inline-block min-w-[8rem] text-6xl font-black ${form.age ? 'bg-gradient-to-r from-violet-600 to-pink-500 bg-clip-text text-transparent' : 'text-slate-200 dark:text-white/15'}`}>
+              <span key={form.age} className={`k-pop inline-block min-w-[8rem] text-6xl font-semibold ${form.age ? 'text-ink' : 'text-slate-200 dark:text-white/15'}`}>
                 {form.age || '--'}
               </span>
             </div>
@@ -967,7 +980,7 @@ export default function CheckIn(): JSX.Element {
                   selected: form.purpose === p,
                   onPick: (e) => {
                     if (submitting) return;
-                    burst(e);
+                    popConfetti(e);
                     if (p === 'Other') update({ purpose: 'Other' });
                     else advance({ purpose: p });
                   },
@@ -990,30 +1003,31 @@ export default function CheckIn(): JSX.Element {
 
       // ── Done ─────────────────────────────────────────────────
       case 'done': {
-        const isMsme = !returning && form.inBusiness && form.businessName.trim();
+        const isMsme = form.inBusiness && form.businessName.trim();
         return (
           <div className="text-center py-2">
             <div className="relative mx-auto mb-5 h-28 w-28">
               <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-30" />
-              <div className="k-tada relative h-28 w-28 rounded-full bg-gradient-to-br from-emerald-400 via-teal-500 to-cyan-500 flex items-center justify-center shadow-2xl shadow-emerald-500/40">
+              <div className="k-tada relative h-28 w-28 rounded-full bg-emerald-600 flex items-center justify-center shadow-2xl shadow-black/5">
                 <Check className="h-14 w-14 text-white" strokeWidth={3} />
               </div>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-black bg-gradient-to-r from-emerald-500 via-teal-500 to-violet-600 bg-clip-text text-transparent">
+            <h1 className="text-3xl sm:text-4xl font-semibold text-ink">
               You're in{name1 ? `, ${name1}` : ''}! 🎉
             </h1>
             <p className="mt-2 text-slate-500 dark:text-white/60">
               {returning ? 'Great to have you back.' : 'Welcome to the Digital Creatives Hub!'} Say hi to our staff at the front desk 👋
             </p>
+            <VisitBadge visitId={visitId.current} />
             {isMsme && (
-              <div className="k-pop mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-100 to-orange-100 dark:from-amber-500/20 dark:to-orange-500/20 border-2 border-amber-300 dark:border-amber-400/30 text-amber-800 dark:text-amber-200 font-bold">
-                🏪 {form.businessName.trim()} <span className="text-xs font-black px-2 py-0.5 rounded-full bg-amber-500 text-white">MSME</span>
+              <div className="k-pop mt-5 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-100 dark:bg-amber-500/20 border-2 border-amber-300 dark:border-amber-400/30 text-amber-800 dark:text-amber-200 font-semibold">
+                🏪 {form.businessName.trim()} <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500 text-white">MSME</span>
               </div>
             )}
             <button
               type="button"
               onClick={resetKiosk}
-              className="block w-full mt-7 py-3.5 rounded-2xl font-extrabold text-white bg-gradient-to-r from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/30 hover:-translate-y-0.5 active:scale-95 transition-all"
+              className="block w-full mt-7 py-3.5 rounded-2xl font-semibold text-white bg-emerald-600 shadow-lg shadow-black/5 hover:-translate-y-0.5 active:scale-95 transition-all"
             >
               Done
             </button>
@@ -1034,26 +1048,10 @@ export default function CheckIn(): JSX.Element {
       <style>{KIOSK_CSS}</style>
 
       <div className="kiosk k-bg relative min-h-screen overflow-hidden flex items-center justify-center p-4">
-        {/* Floating creative emoji */}
-        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-          {FLOATERS.map((e, i) => (
-            <span
-              key={i}
-              className="k-float absolute text-4xl sm:text-5xl opacity-25"
-              style={{
-                left: `${(i * 37 + 7) % 92}%`,
-                top: `${(i * 53 + 11) % 88}%`,
-                animationDelay: `${i * -1.7}s`,
-                animationDuration: `${9 + (i % 5) * 2}s`,
-              }}
-            >
-              {e}
-            </span>
-          ))}
-        </div>
+        <FloatingShapes count={14} className="" size="h-14 w-14 sm:h-20 sm:w-20" />
 
         <div className="relative w-full max-w-lg">
-          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur rounded-[2.25rem] shadow-2xl shadow-black/30 border-4 border-white/60 dark:border-white/10 p-6 sm:p-8">
+          <div className="bg-white dark:bg-canvas rounded-[2.25rem] shadow-2xl shadow-black/30 border-4 border-white/60 dark:border-white/10 p-6 sm:p-8">
             {/* Top bar: back + progress */}
             {showProgress && (
               <div className="mb-6">
@@ -1062,13 +1060,13 @@ export default function CheckIn(): JSX.Element {
                     type="button"
                     onClick={goBack}
                     aria-label="Back"
-                    className="h-10 w-10 flex-shrink-0 rounded-full flex items-center justify-center text-slate-400 dark:text-white/50 hover:text-violet-600 dark:hover:text-white hover:bg-violet-50 dark:hover:bg-white/10 active:scale-90 transition-all"
+                    className="h-10 w-10 flex-shrink-0 rounded-full flex items-center justify-center text-slate-400 dark:text-white/50 hover:text-brand-600 dark:hover:text-white hover:bg-brand-50 dark:hover:bg-white/10 active:scale-90 transition-all"
                   >
                     <ArrowLeft className="h-5 w-5" />
                   </button>
                   <div className="relative flex-1 h-3 rounded-full bg-slate-100 dark:bg-white/10">
                     <div
-                      className="k-stripes absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 transition-all duration-500 ease-out"
+                      className="k-stripes absolute inset-y-0 left-0 rounded-full bg-brand-600 transition-all duration-500 ease-out"
                       style={{ width: `${Math.max(6, progress * 100)}%` }}
                     />
                     <span
@@ -1079,12 +1077,12 @@ export default function CheckIn(): JSX.Element {
                       🚀
                     </span>
                   </div>
-                  <span className="text-xs font-bold text-slate-400 dark:text-white/40 tabular-nums w-10 text-right">
+                  <span className="text-xs font-semibold text-slate-400 dark:text-white/40 tabular-nums w-10 text-right">
                     {Math.max(1, idx + 1)}/{path.length}
                   </span>
                 </div>
                 {cheer && (
-                  <p key={cheer} className="k-pop mt-2 text-center text-xs font-bold text-fuchsia-500 dark:text-fuchsia-300">{cheer}</p>
+                  <p key={cheer} className="k-pop mt-2 text-center text-xs font-semibold text-brand-500 dark:text-brand-300">{cheer}</p>
                 )}
               </div>
             )}
@@ -1102,14 +1100,14 @@ export default function CheckIn(): JSX.Element {
         {/* "Still there?" before the walk-away reset */}
         {idleLeft !== null && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-slate-950/60 backdrop-blur-sm">
-            <div className="k-pop w-full max-w-sm rounded-[2rem] bg-white dark:bg-slate-900 p-8 text-center shadow-2xl">
+            <div className="k-pop w-full max-w-sm rounded-[2rem] bg-white dark:bg-canvas p-8 text-center shadow-2xl">
               <div className="k-bob text-6xl mb-3" aria-hidden="true">👀</div>
-              <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">Still there?</h2>
-              <p className="mt-1 text-slate-500 dark:text-white/60">Starting over in <b className="text-fuchsia-600 dark:text-fuchsia-300 tabular-nums">{idleLeft}</b>…</p>
+              <h2 className="text-2xl font-semibold text-ink">Still there?</h2>
+              <p className="mt-1 text-slate-500 dark:text-white/60">Starting over in <b className="text-brand-600 dark:text-brand-300 tabular-nums">{idleLeft}</b>…</p>
               <button
                 type="button"
                 onClick={() => { lastActivity.current = Date.now(); setIdleLeft(null); }}
-                className="w-full mt-6 py-4 rounded-2xl text-lg font-extrabold text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 shadow-lg active:scale-95 transition-all"
+                className="w-full mt-6 py-4 rounded-2xl text-lg font-semibold text-white bg-brand-600 shadow-lg active:scale-95 transition-all"
               >
                 I'm here! 🙋
               </button>
@@ -1125,11 +1123,9 @@ export default function CheckIn(): JSX.Element {
 // device for reduced motion.
 const KIOSK_CSS = `
 .kiosk .k-bg, .k-bg {
-  background: linear-gradient(120deg, #c026d3, #7c3aed, #4f46e5, #db2777, #7c3aed);
-  background-size: 300% 300%;
-  animation: k-bg 18s ease infinite;
+  background: #154881;
 }
-@keyframes k-bg { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+:is(.dark) .kiosk.k-bg { background: #0C2D55; }
 
 .k-in-fwd { animation: k-in-fwd .38s cubic-bezier(.2,.9,.3,1.2) both; }
 .k-in-back { animation: k-in-back .38s cubic-bezier(.2,.9,.3,1.2) both; }
@@ -1151,16 +1147,13 @@ const KIOSK_CSS = `
 .k-shake { animation: k-shake .45s ease both; }
 @keyframes k-shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
 
-.k-float { animation: k-float 11s ease-in-out infinite; }
-@keyframes k-float { 0%,100% { transform: translate(0,0) rotate(0); } 33% { transform: translate(18px,-26px) rotate(10deg); } 66% { transform: translate(-14px,14px) rotate(-8deg); } }
-
 .k-rocket { animation: k-rocket 1.2s ease-in-out infinite; }
 @keyframes k-rocket { 0%,100% { transform: translateY(0) rotate(45deg); } 50% { transform: translateY(-3px) rotate(45deg); } }
 
-.k-stripes { background-image: linear-gradient(90deg,#8b5cf6,#d946ef,#ec4899), repeating-linear-gradient(45deg, rgba(255,255,255,.25) 0 8px, transparent 8px 16px); background-blend-mode: overlay; background-size: 100% 100%, 32px 32px; animation: k-stripes 1s linear infinite; }
-@keyframes k-stripes { to { background-position: 0 0, 32px 0; } }
+.k-stripes { background-image: linear-gradient(45deg, rgba(255,255,255,.22) 25%, transparent 25% 50%, rgba(255,255,255,.22) 50% 75%, transparent 75%); background-size: 24px 24px; animation: k-stripes 1s linear infinite; }
+@keyframes k-stripes { to { background-position: 24px 0; } }
 
-.k-awning { background: repeating-linear-gradient(90deg, #ec4899 0 28px, #fff 28px 56px); }
+.k-awning { background: repeating-linear-gradient(90deg, #AE0D06 0 28px, #fff 28px 56px); }
 .k-blink { animation: k-blink 1.6s steps(1) infinite; }
 @keyframes k-blink { 0%,70% { opacity: 1; } 71%,85% { opacity: .35; } 86%,100% { opacity: 1; } }
 
